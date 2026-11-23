@@ -732,7 +732,40 @@
 ---@alias HexColor string # String starting with "#" and containing 6 hexadecimal characters. 
 ---@alias HexAlphaColor string # String starting with "#" and containing 8 hexadecimal characters. The first 2 characters indicate the transparancy of the object
 ---@alias RGBObject number[] # Array of length 3: { r , g , b }
----@alias RGBAObject number[] # Array of length 4: { r , g, b, a } 
+---@alias RGBAObject number[] # Array of length 4: { r , g, b, a }
+
+---@class MapLayers # The object passed to the Client_MapLayers hook, used to create the mod's persistent map layers
+---@field Create fun(name: string, buildFunction: fun(game: GameClientHook, layer: Layer), defaultVisible?: boolean): Layer # Creates a layer and returns it. name (the label next to its checkbox) is cut to 50 characters and must be unique per mod - using the same name twice is an error. buildFunction adds the layer's labels/shapes the first time it's shown; it is never called again unless Layer.Rebuild is used. defaultVisible defaults to true. A mod can create up to 10 layers
+
+---@class Layer # A persistent map layer created via MapLayers.Create, drawn above territories/bonus links and below army numbers until the game is closed
+---@field AddLabel fun(territoryID: TerritoryID, text: string, options?: LayerLabelOptions): Layer # Adds a text label (cut to 100 characters) at a territory's middle point. A layer can have up to 1000 labels
+---@field AddShape fun(options?: LayerShapeOptions): LayerShape # Adds a shape and returns it. A layer can have up to 200 shapes
+---@field Remove fun(id: LayerItemID | LayerItemID[]) # Removes the label(s)/shape(s) with the given Id(s). An Id not currently in the layer is ignored
+---@field Clear fun() # Removes everything from the layer
+---@field Rebuild fun() # Clears the layer and runs its build function again, dropping any changes made earlier in the same run. Calling this from inside the layer's own build function is an error
+---@field IsVisible fun(): boolean # Whether the layer is currently shown - false if the player hid it, or the client can't show layers (the website in 2D mode). Changes made to a hidden layer are ignored, so check this before doing update work
+
+---@alias LayerItemID string | integer # Identifies a label or shape within a layer (up to 100 characters), so it can be replaced or removed later via Layer.Remove. Adding an item with an Id already in the layer replaces the old one. Labels and shapes share the same Id namespace
+
+---@class LayerLabelOptions
+---@field Id LayerItemID?
+---@field FontSize number? # 4 to 40, defaults to 10
+---@field FillColor number? # 0xRRGGBB, defaults to 0 (black)
+---@field OffsetX number? # Map units right of the territory's middle, defaults to 0
+---@field OffsetY number? # Map units below the territory's middle, defaults to -18 (just above the army number)
+
+---@class LayerShapeOptions
+---@field Id LayerItemID?
+
+---@class LayerShape # Returned by Layer.AddShape - the same shape-building functions as Visual, but shapes don't animate: a shape is always drawn at its rest pose (SetRestTime, defaults to 1, the last frame) - SetVertices is simplest for a shape that doesn't change
+---@field SetVertices fun(vertices: Vertex[]): LayerShape
+---@field SetTriangles fun(indices: integer[]): LayerShape
+---@field SetColors fun(colors: VisualColor | VisualColor[]): LayerShape
+---@field SetFrames fun(frames: VisualFrame[]): LayerShape
+---@field SetRestTime fun(t: number): LayerShape
+---@field SetDepthTest fun(enabled: boolean): LayerShape
+---@field SetAnchorTerritory fun(territoryID: TerritoryID): LayerShape
+---@field SetAnchorPoint fun(x: number, y: number): LayerShape
 
 ---@class WL # Table containing all enum values and create functions
 ---@field PlayerID EnumPlayerID # The table containing all PlayerID enums
