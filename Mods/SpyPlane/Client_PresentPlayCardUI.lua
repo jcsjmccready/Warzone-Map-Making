@@ -482,7 +482,9 @@ end
 function UpdateSpyPlanePlayCardButtonText()
     local stepCountSuffix = "";
     if (SpyPlaneStartTerritoryID ~= nil and SpyPlaneEndTerritoryID ~= nil and GetSpyPlanePercentOverMaxFlightDistance(SpyPlaneStartTerritoryID, SpyPlaneEndTerritoryID) == nil) then
-        stepCountSuffix = GetSpyPlaneStepCountSuffix(SpyPlaneStartTerritoryID, SpyPlaneEndTerritoryID);
+        local maxFlightDistance = Mod.Settings.SpyPlaneMaxFlightDistance or 300;
+        local path = BuildSpyPlanePath(SpyPlaneStartTerritoryID, SpyPlaneEndTerritoryID, maxFlightDistance);
+        stepCountSuffix = GetSpyPlaneStepCountSuffix(path.TotalLength);
     end
 
     SpyPlanePlayCardBtn.SetText("Send Spy Plane" .. stepCountSuffix);
@@ -521,21 +523,18 @@ function BuildSpyPlanePath(startTerritoryID, endTerritoryID, maxFlightDistance)
     return Flight.Clamp(path, maxFlightDistance);
 end
 
----Returns " (N steps)" describing how many turns a Distance-based Steps flight between the given territories will
----take, or "" if Steps/Distance mode isn't the configured flight style (Instant and Segment-based Steps don't have
----a meaningful "number of steps" to report here). Always at least 2, matching SpyPlaneApplication.FlySpyPlane's
----server-side step count so the start and end territories are never collapsed into a single step.
----@param startTerritoryID TerritoryID
----@param endTerritoryID TerritoryID
-function GetSpyPlaneStepCountSuffix(startTerritoryID, endTerritoryID)
+---Returns " (N steps)" describing how many turns a Distance-based Steps flight covering totalLength will take, or
+---"" if Steps/Distance mode isn't the configured flight style (Instant and Segment-based Steps don't have a
+---meaningful "number of steps" to report here). Always at least 2, matching SpyPlaneApplication.FlySpyPlane's
+---server-side step count so the flight's start and end are never collapsed into a single step.
+---@param totalLength number
+function GetSpyPlaneStepCountSuffix(totalLength)
     if (not (Mod.Settings.SpyPlaneFlightStyleSteps and Mod.Settings.SpyPlaneStepModeDistance)) then
         return "";
     end
 
-    local maxFlightDistance = Mod.Settings.SpyPlaneMaxFlightDistance or 300;
     local maxDistancePerStep = Mod.Settings.SpyPlaneMaxDistancePerStep or 200;
-    local path = BuildSpyPlanePath(startTerritoryID, endTerritoryID, maxFlightDistance);
-    local stepCount = math.max(2, math.ceil(path.TotalLength / maxDistancePerStep));
+    local stepCount = math.max(2, math.ceil(totalLength / maxDistancePerStep));
 
     return " (" .. stepCount .. " steps)";
 end
@@ -993,6 +992,7 @@ function SpyPlaneCircleTerritoryHandleClick(terrDetails)
 
     SpyPlaneCirclePlayCardBtn.SetInteractable(SpyPlaneCircleTerritoryID ~= nil);
     UpdateSpyPlaneCircleHighlight();
+    UpdateSpyPlaneCirclePlayCardButtonText();
     UpdateSpyPlaneStepsPreviewAvailability();
 end
 
@@ -1001,6 +1001,19 @@ end
 function SpyPlaneCircleRefreshClicked()
     UpdateSpyPlaneStepsPreviewAvailability();
     UpdateSpyPlaneCircleHighlight();
+    UpdateSpyPlaneCirclePlayCardButtonText();
+end
+
+---Refreshes the "Send Spy Plane" button's text with how many steps the flight will take, provided a center
+---territory is currently selected. Recalculated whenever the territory or radius changes.
+function UpdateSpyPlaneCirclePlayCardButtonText()
+    local stepCountSuffix = "";
+    if (SpyPlaneCircleTerritoryID ~= nil) then
+        local path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, SpyPlaneCircleRadiusInput.GetValue(), SpyPlaneCircleDirection);
+        stepCountSuffix = GetSpyPlaneStepCountSuffix(path.TotalLength);
+    end
+
+    SpyPlaneCirclePlayCardBtn.SetText("Send Spy Plane" .. stepCountSuffix);
 end
 
 ---Toggles between Clockwise and Anticlockwise - the button's own text always names the direction it's currently

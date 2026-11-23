@@ -81,14 +81,25 @@ function Client_SaveConfigureUI(alert, addCard)
         end
     end
 
-    local spyPlaneDescription = "Send a spy plane between two territories, revealing territories beneath its path.";
+    local flightTypeClause;
+    if (Mod.Settings.SpyPlaneEnableLineFlight and Mod.Settings.SpyPlaneEnableCircleFlight) then
+        flightTypeClause = "between two territories, or in a circle around one,";
+    elseif (Mod.Settings.SpyPlaneEnableCircleFlight) then
+        flightTypeClause = "in a circle around a territory,";
+    else
+        flightTypeClause = "between two territories,";
+    end
+
+    local styleClause = "revealing territories beneath its path.";
     if (Mod.Settings.SpyPlaneFlightStyleSteps) then
         if (Mod.Settings.SpyPlaneStepModeDistance) then
-            spyPlaneDescription = "Send a spy plane between two territories over multiple turns, revealing territories beneath its path.";
+            styleClause = "over multiple turns, revealing territories beneath its path.";
         elseif (Mod.Settings.SpyPlaneStepModeSegment) then
-            spyPlaneDescription = "Send a spy plane between two territories over " .. Mod.Settings.SpyPlaneFlightSteps .. " turns, revealing territories beneath its path.";
+            styleClause = "over " .. Mod.Settings.SpyPlaneFlightSteps .. " turns, revealing territories beneath its path.";
         end
     end
+
+    local spyPlaneDescription = "Send a spy plane " .. flightTypeClause .. " " .. styleClause;
 
     local spyPlaneCardId = addCard(
         "Spy Plane",

@@ -212,7 +212,7 @@ function Create_SpyPlaneStepModeDistance_SubOptions_UI(rootParent)
     spyPlaneMinDistancePerStep = UI.CreateNumberInputField(horz)
         .SetSliderMinValue(0)
         .SetSliderMaxValue(1000)
-        .SetValue(Mod.Settings.SpyPlaneMinDistancePerStep or 0);
+        .SetValue(Mod.Settings.SpyPlaneMinDistancePerStep or 50);
 
     local horz = UI.CreateHorizontalLayoutGroup(spyPlaneMaxDistancePerStepVHeading);
     UI.CreateLabel(horz).SetText('Maximum distance per step').SetPreferredWidth(290);
