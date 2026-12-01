@@ -4,9 +4,6 @@ require('Flight.Path')
 require('Flight.Progress')
 require('Flight.Territory')
 
----Which flight shape the player has selected in the play-card dialog. Distinct from Flight.PathType (Polyline/
----Loop) - Line and Path both produce a Polyline FlightPath, but are different UI/modes with different minimum
----territory counts.
 ---@enum SpyPlaneFlightMode
 SpyPlaneFlightMode = {
     Line = "Line",
@@ -292,7 +289,7 @@ function SpyPlaneSendLineModeClicked(playCard)
     end
 
     local jumpToSpot = WL.RectangleVM.Create(startTd.MiddlePointX, startTd.MiddlePointY, endTd.MiddlePointX, endTd.MiddlePointY);
-    local modData = "FlySpyPlane_" .. SpyPlaneStartTerritoryID .. "_" .. SpyPlaneEndTerritoryID;
+    local modData = "FlySpyPlaneLine_" .. SpyPlaneStartTerritoryID .. "_" .. SpyPlaneEndTerritoryID;
     local message = "Flies a Spy Plane from " .. SpyPlaneStartTerritoryName .. " to " .. SpyPlaneEndTerritoryName;
 
     if (playCard(message, modData, WL.TurnPhase.SpyingCards, {}, jumpToSpot)) then
@@ -525,7 +522,7 @@ end
 
 ---Returns " (N steps)" describing how many turns a Distance-based Steps flight covering totalLength will take, or
 ---"" if Steps/Distance mode isn't the configured flight style (Instant and Segment-based Steps don't have a
----meaningful "number of steps" to report here). Always at least 2, matching SpyPlaneApplication.FlySpyPlane's
+---meaningful "number of steps" to report here). Always at least 2, matching SpyPlaneApplication.FlySpyPlanePath's
 ---server-side step count so the flight's start and end are never collapsed into a single step.
 ---@param totalLength number
 function GetSpyPlaneStepCountSuffix(totalLength)
@@ -650,7 +647,7 @@ end
 
 ---Computes, for whichever mode (Line, Circle or Path) is currently active, every step a Steps flight (either
 ---Distance-based or Segment-based) will take - a client-side replay of the same Flight.NewProgress/Flight.Advance
----stepping SpyPlaneApplication.FlySpyPlane/FlySpyPlaneCircle/FlySpyPlanePath use server-side, against a throwaway
+---stepping SpyPlaneApplication.FlySpyPlaneCircle/FlySpyPlanePath use server-side, against a throwaway
 ---FlightProgress so nothing here touches Mod.PrivateGameData.
 ---@return SpyPlaneStepPreview[]
 function ComputeSpyPlaneStepsPreview()

@@ -49,9 +49,7 @@ local function AdvanceSpyPlaneFlightStep(game, flight, inclusionGenerosity, addN
 	local fogMod = GrantSpyPlaneVisionForTurn(coveredTerritories, flight.PlayerID);
 
 	--label whichever territory is closest to this step's leading edge (as far as the plane has gotten this turn)
-	--as the plane's current position, and re-label the flight's overall destination each step too since
-	--annotations don't persist from the turn the card was played (Instant's annotations are a one-time thing, but
-	--a Steps flight spans many turns of separate events)
+	--as the plane's current position
 	local firstPoint = result.Points[1];
 	local lastPoint = result.Points[#result.Points];
 	local nearestTerritoryID = Flight.FindNearestTerritory(game, lastPoint.X, lastPoint.Y);
@@ -63,7 +61,6 @@ local function AdvanceSpyPlaneFlightStep(game, flight, inclusionGenerosity, addN
 
 	local annotations = {
 		[nearestTerritoryID] = WL.TerritoryAnnotation.Create("Spy Plane", 8, GetColourIntegerFromHex(BUTTON_COLOURS.DarkGray)),
-		[flight.EndTerritoryID] = WL.TerritoryAnnotation.Create("Spy Plane End", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Charcoal)),
 	};
 	if (isFirstStep) then
 		local startPoint = Flight.PointAt(flight.Progress.Path, 0);
@@ -123,57 +120,9 @@ local function StartSpyPlaneStepsFlight(game, path, playerID, endTerritoryID, in
 	end
 end
 
----Flies a Spy Plane along the line between startTerritoryID and endTerritoryID - depending on the configured
----flight style, either grants the player vision of the whole flight line for this turn (Instant), or kicks off a
----Steps flight (step size from either Distance-based or Segment-based mode) by granting vision of its first step
----and (if more than one step is needed) queuing the rest to be advanced automatically on the player's following turns via
----SpyPlaneApplication.AdvanceActiveSpyPlaneFlights.
----@param game GameServerHook
----@param addNewOrder fun(order: GameOrder)
----@param playerID PlayerID
----@param startTerritoryID TerritoryID
----@param endTerritoryID TerritoryID
----@param message string # Shown in the order list for the resulting event
-function SpyPlaneApplication.FlySpyPlane(game, addNewOrder, playerID, startTerritoryID, endTerritoryID, message)
-	local maxFlightDistance = Mod.Settings.SpyPlaneMaxFlightDistance or 300;
-	local inclusionGenerosity = Mod.Settings.SpyPlaneInclusionGenerosity or 50;
-
-	local startTd = game.Map.Territories[startTerritoryID];
-	local endTd = game.Map.Territories[endTerritoryID];
-	local event = WL.GameOrderEvent.Create(playerID, message, {}, {});
-	event.JumpToActionSpotOpt = WL.RectangleVM.Create(startTd.MiddlePointX, startTd.MiddlePointY, endTd.MiddlePointX, endTd.MiddlePointY);
-
-	--in Steps (Distance-based or Segment-based), the first step's own event (via AdvanceSpyPlaneFlightStep)
-	--already labels the plane's starting position via its isFirstStep annotation, so a separate
-	--"Spy Plane Start" annotation here would be redundant
-	local isSteps = Mod.Settings.SpyPlaneFlightStyleSteps;
-	local annotations = {
-		[endTerritoryID] = WL.TerritoryAnnotation.Create("Spy Plane End", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Charcoal)),
-	};
-	if (not isSteps) then
-		annotations[startTerritoryID] = WL.TerritoryAnnotation.Create("Spy Plane Start", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Charcoal));
-	end
-	event.TerritoryAnnotationsOpt = annotations;
-
-	local path = Flight.Clamp(Flight.NewPolylinePath({
-		{ X = startTd.MiddlePointX, Y = startTd.MiddlePointY },
-		{ X = endTd.MiddlePointX, Y = endTd.MiddlePointY },
-	}), maxFlightDistance);
-
-	if (Mod.Settings.SpyPlaneFlightStyleInstant) then
-		local coveredTerritories = Flight.GetTerritoriesAlongPath(game, path, inclusionGenerosity);
-		event.FogModsOpt = { GrantSpyPlaneVisionForTurn(coveredTerritories, playerID) };
-	elseif (isSteps) then
-		--grant this turn's step immediately, same as Instant does for the whole flight, then queue whatever's left
-		StartSpyPlaneStepsFlight(game, path, playerID, endTerritoryID, inclusionGenerosity, addNewOrder);
-	end
-
-	addNewOrder(event);
-end
-
 ---Flies a Spy Plane in a full loop of the given radius around centerTerritoryID, starting at the top of the loop -
 ---depending on the configured flight style, either grants the player vision of the whole loop for this turn
----(Instant), or kicks off a Steps flight the same way SpyPlaneApplication.FlySpyPlane does. radius is clamped to
+---(Instant), or kicks off a Steps flight the same way SpyPlaneApplication.FlySpyPlanePath does. radius is clamped to
 ---[1, Maximum Flight Distance / (2*pi)] - the player picks it client-side, but the server re-clamps rather than
 ---trusting the card's modData as-is, since Maximum Flight Distance is treated as the loop's largest allowed
 ---circumference.
@@ -209,21 +158,22 @@ function SpyPlaneApplication.FlySpyPlaneCircle(game, addNewOrder, playerID, cent
 	if (Mod.Settings.SpyPlaneFlightStyleInstant) then
 		local coveredTerritories = Flight.GetTerritoriesAlongPath(game, path, inclusionGenerosity);
 		event.FogModsOpt = { GrantSpyPlaneVisionForTurn(coveredTerritories, playerID) };
+		addNewOrder(event);
 	elseif (isSteps) then
-		--the loop has no separate "end" territory to label each step - re-label the center it's circling instead
+		--the loop has no separate "end" territory to label each step - re-label the center it's circling instead.
+		--this event (JumpToActionSpotOpt/TerritoryAnnotationsOpt) isn't added here - it would only duplicate the
+		--play-card order's own message and the first step's own "Spy Plane continues its flight" event
 		StartSpyPlaneStepsFlight(game, path, playerID, centerTerritoryID, inclusionGenerosity, addNewOrder);
 	end
-
-	addNewOrder(event);
 end
 
----Flies a Spy Plane along the multi-waypoint route through territoryIDs (in order) - depending on the configured
----flight style, either grants the player vision of the whole route for this turn (Instant), or kicks off a Steps
----flight the same way SpyPlaneApplication.FlySpyPlane does.
+---Flies a Spy Plane along the multi-waypoint route through territoryIDs (in order) - a straight Line flight between
+---two territories is just the 2-territory case of this. Depending on the configured flight style, either grants
+---the player vision of the whole route for this turn (Instant), or kicks off a Steps flight.
 ---@param game GameServerHook
 ---@param addNewOrder fun(order: GameOrder)
 ---@param playerID PlayerID
----@param territoryIDs TerritoryID[] # At least 2 territories, in travel order
+---@param territoryIDs TerritoryID[] # At least 2 territories, in travel order - exactly 2 for a Line flight
 ---@param message string # Shown in the order list for the resulting event
 function SpyPlaneApplication.FlySpyPlanePath(game, addNewOrder, playerID, territoryIDs, message)
 	local maxFlightDistance = Mod.Settings.SpyPlaneMaxFlightDistance or 300;
@@ -259,11 +209,12 @@ function SpyPlaneApplication.FlySpyPlanePath(game, addNewOrder, playerID, territ
 	if (Mod.Settings.SpyPlaneFlightStyleInstant) then
 		local coveredTerritories = Flight.GetTerritoriesAlongPath(game, path, inclusionGenerosity);
 		event.FogModsOpt = { GrantSpyPlaneVisionForTurn(coveredTerritories, playerID) };
+		addNewOrder(event);
 	elseif (isSteps) then
+		--this event (JumpToActionSpotOpt/TerritoryAnnotationsOpt) isn't added here - it would only duplicate the
+		--play-card order's own message and the first step's own "Spy Plane continues its flight" event
 		StartSpyPlaneStepsFlight(game, path, playerID, endTerritoryID, inclusionGenerosity, addNewOrder);
 	end
-
-	addNewOrder(event);
 end
 
 ---Advances every Distance-based Steps Spy Plane flight still in progress by one more step, granting vision of the

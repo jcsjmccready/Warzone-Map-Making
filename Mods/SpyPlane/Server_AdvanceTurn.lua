@@ -15,8 +15,6 @@ function Server_AdvanceTurn_Start(game, addNewOrder)
 end
 
 ---Server_AdvanceTurn_Order hook
----TODO: Spy Plane's Segment-based Steps flight style not yet implemented (Distance-based Steps grants vision one
----strip at a time as the plane advances each turn; Instant grants it all at once).
 ---@param game GameServerHook
 ---@param order GameOrder
 ---@param result GameOrderResult
@@ -28,12 +26,12 @@ function Server_AdvanceTurn_Order(game, order, result, skipThisOrder, addNewOrde
 		return;
 	end
 
-	if (order.proxyType == 'GameOrderPlayCardCustom' and startsWith(order.ModData, "FlySpyPlane_")) then
+	if (order.proxyType == 'GameOrderPlayCardCustom' and startsWith(order.ModData, "FlySpyPlaneLine_")) then
 		---@cast order GameOrderPlayCardCustom
-		local ids = split(string.sub(order.ModData, string.len("FlySpyPlane_") + 1), "_");
+		local ids = split(string.sub(order.ModData, string.len("FlySpyPlaneLine_") + 1), "_");
 		local startTerritoryID = tonumber(ids[1]) or 0;
 		local endTerritoryID = tonumber(ids[2]) or 0;
-		SpyPlaneApplication.FlySpyPlane(game, addNewOrder, order.PlayerID, startTerritoryID, endTerritoryID, order.Description);
+		SpyPlaneApplication.FlySpyPlanePath(game, addNewOrder, order.PlayerID, { startTerritoryID, endTerritoryID }, order.Description);
 	end
 
 	if (order.proxyType == 'GameOrderPlayCardCustom' and startsWith(order.ModData, "FlySpyPlaneCircle_")) then

@@ -2,8 +2,7 @@ require("Flight.Flight");
 require("Flight.Path");
 
 ----------------------------------------------------------------------------------------------------------------------
--- Generic, mod-agnostic territory-sampling machinery. This file should never need project-specific changes - copy
--- it as-is into any mod's Flight/ folder, alongside Path.lua and Progress.lua.
+-- Used for territory-sampling
 ----------------------------------------------------------------------------------------------------------------------
 
 ---Returns the TerritoryIDs of every territory on the map whose centerpoint falls within maxDistanceFromLine of the

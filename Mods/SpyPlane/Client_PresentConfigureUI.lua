@@ -195,8 +195,8 @@ end
 ---Determines the minimum number of steps needed to cover the given total distance without any step exceeding
 ---maxDistancePerStep, which also keeps each step's actual distance at least 75% of maxDistancePerStep (since using
 ---any fewer steps would push at least one step's distance over the maximum). Always at least 2, matching
----HandleFlySpyPlane's server-side step count, so the flight's start and end territories are never collapsed into
----a single step.
+---SpyPlaneApplication.FlySpyPlanePath's server-side step count, so the flight's start and end territories are
+---never collapsed into a single step.
 ---@param totalDistance number
 ---@param maxDistancePerStep number
 function Calculate_SpyPlaneSteps(totalDistance, maxDistancePerStep)

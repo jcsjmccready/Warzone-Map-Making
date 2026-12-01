@@ -12,9 +12,26 @@ require("Visuals.Animation.MoveAnimation");
 local PLANE_VISUAL_SIZE = 12;
 local PLANE_VISUAL_DURATION_MS = 2000;
 local PLANE_VISUAL_COLOR = "#222222";
-local PLANE_VISUAL_OUTLINE_COLOR = "#FFFFFF";
 local PLANE_VISUAL_OUTLINE_PADDING = 2;
 local PLANE_VISUAL_LOOP_SEGMENTS = 16;
+
+---Perceived brightness (0-255) of a "#RRGGBB" hex color, via the standard luminance weighting.
+---@param hexColor string
+---@return number
+function GetSpyPlaneColorBrightness(hexColor)
+    local r = tonumber(hexColor:sub(2, 3), 16) or 0;
+    local g = tonumber(hexColor:sub(4, 5), 16) or 0;
+    local b = tonumber(hexColor:sub(6, 7), 16) or 0;
+    return 0.299 * r + 0.587 * g + 0.114 * b;
+end
+
+---Black for a bright (upper-half brightness) body color, white for a dark one, so the outline always contrasts
+---against the body instead of always being white.
+---@param bodyColor string # "#RRGGBB"
+---@return string
+function GetSpyPlaneOutlineColor(bodyColor)
+    return (GetSpyPlaneColorBrightness(bodyColor) > 127.5) and "#000000" or "#FFFFFF";
+end
 
 ---Heading (in degrees) of the vector (dx, dy), for Visuals:RotateZ - same quadrant-corrected
 ---atan approach Visuals.2D.Arrow's own direction logic uses.
@@ -62,20 +79,33 @@ function CreateSpyPlaneVisualShapeParts(padding)
     };
 end
 
----Builds the plane visual: a uniformly padded, white copy of the silhouette behind the normal-size, normal-color
----one, so the larger copy's edges peek out from behind as an outline.
+---Builds the plane visual: a uniformly padded copy of the silhouette behind the normal-size body (colored
+---bodyColor, defaulting to PLANE_VISUAL_COLOR), so the larger copy's edges peek out from behind as an outline.
+---The outline is black or white, whichever contrasts with bodyColor - see GetSpyPlaneOutlineColor.
+---@param bodyColor string? # "#RRGGBB", defaults to PLANE_VISUAL_COLOR
 ---@return Group
-function CreateSpyPlaneVisualShape()
+function CreateSpyPlaneVisualShape(bodyColor)
+    bodyColor = bodyColor or PLANE_VISUAL_COLOR;
+
     local outlineParts = CreateSpyPlaneVisualShapeParts(PLANE_VISUAL_OUTLINE_PADDING);
-    for _, part in ipairs(outlineParts) do part:SetColor(PLANE_VISUAL_OUTLINE_COLOR); end
+    for _, part in ipairs(outlineParts) do part:SetColor(GetSpyPlaneOutlineColor(bodyColor)); end
 
     local bodyParts = CreateSpyPlaneVisualShapeParts();
-    for _, part in ipairs(bodyParts) do part:SetColor(PLANE_VISUAL_COLOR); end
+    for _, part in ipairs(bodyParts) do part:SetColor(bodyColor); end
 
     local plane = Group:Create();
     plane:Add(table.unpack(outlineParts));
     plane:Add(table.unpack(bodyParts));
     return plane;
+end
+
+---The playing player's own color (as set in the lobby), or nil if unavailable (e.g. a Neutral-played order).
+---@param game GameClientHook
+---@param playerID PlayerID
+---@return string? # "#RRGGBB"
+function GetSpyPlanePlayerColor(game, playerID)
+    local player = game.Game.Players[playerID];
+    return (player ~= nil) and player.Color.HtmlColor or nil;
 end
 
 ---Finishes building the visual: wires up the plane's (already-transformed/animated) triangles, vertices and
@@ -102,11 +132,12 @@ end
 ---pins to the flight's start.
 ---@param visual Visual
 ---@param spot RectangleVM
-function AnimateSpyPlaneStraightFlight(visual, spot)
+---@param bodyColor string? # "#RRGGBB"
+function AnimateSpyPlaneStraightFlight(visual, spot, bodyColor)
     local dx = spot.Right - spot.Left;
     local dy = spot.Bottom - spot.Top;
 
-    local plane = CreateSpyPlaneVisualShape();
+    local plane = CreateSpyPlaneVisualShape(bodyColor);
     plane:RevolveZ(GetSpyPlaneHeadingDegrees(dx, dy));
     plane:AddAnimation(MoveAnimation:Create(dx, dy));
 
@@ -123,7 +154,8 @@ end
 ---boundary frame, corrupting the path. Pre-computing each frame's absolute vertex positions sidesteps that.
 ---@param visual Visual
 ---@param spot RectangleVM
-function AnimateSpyPlaneLoopFlight(visual, spot)
+---@param bodyColor string? # "#RRGGBB"
+function AnimateSpyPlaneLoopFlight(visual, spot, bodyColor)
     local centerX = (spot.Left + spot.Right) / 2;
     local centerY = (spot.Top + spot.Bottom) / 2;
     local radius = (spot.Right - spot.Left) / 2;
@@ -135,7 +167,7 @@ function AnimateSpyPlaneLoopFlight(visual, spot)
     end
     local startPoint = points[1];
 
-    local plane = CreateSpyPlaneVisualShape();
+    local plane = CreateSpyPlaneVisualShape(bodyColor);
     plane:RevolveZ(GetSpyPlaneHeadingDegrees(points[2].X - startPoint.X, points[2].Y - startPoint.Y));
     local baseVertices = plane:GetVertices();
     local baseColors = plane:GetColors();
@@ -179,9 +211,10 @@ function Client_Visual(game, order, visual)
     local isInstantCircleFlight = isInstant and startsWith(order.Message, "Flies a Spy Plane in a circle around");
     local isInstantStraightFlight = isInstant and not isInstantCircleFlight and startsWith(order.Message, "Flies a Spy Plane");
 
+    local bodyColor = GetSpyPlanePlayerColor(game, order.PlayerID);
     if (isStepSegment or isInstantStraightFlight) then
-        AnimateSpyPlaneStraightFlight(visual, spot);
+        AnimateSpyPlaneStraightFlight(visual, spot, bodyColor);
     elseif (isInstantCircleFlight) then
-        AnimateSpyPlaneLoopFlight(visual, spot);
+        AnimateSpyPlaneLoopFlight(visual, spot, bodyColor);
     end
 end

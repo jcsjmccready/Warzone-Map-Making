@@ -25,6 +25,6 @@ local function HandleFlySpyPlane(data, order, game, addNewOrder)
 		{ Name = "EndTerritoryID", Type = "number", Required = true },
 	})) then return; end;
 
-	SpyPlaneApplication.FlySpyPlane(game, addNewOrder, order.PlayerID, data.StartTerritoryID, data.EndTerritoryID, "Flew a Spy Plane via another mod");
+	SpyPlaneApplication.FlySpyPlanePath(game, addNewOrder, order.PlayerID, { data.StartTerritoryID, data.EndTerritoryID }, "Flew a Spy Plane via another mod");
 end
 SpyPlaneApi.Register(SpyPlaneActions.FlySpyPlane, HandleFlySpyPlane);
