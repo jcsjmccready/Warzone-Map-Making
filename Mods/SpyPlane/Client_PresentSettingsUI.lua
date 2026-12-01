@@ -26,10 +26,13 @@ function Client_PresentSettingsUI(rootParent)
     UI.CreateLabel(spyPlaneCardVGroup).SetText("Mod Behaviour:").SetColor(SUBHEADING_COLOUR);
     UI.CreateLabel(spyPlaneCardVGroup).SetText("Inclusion Generosity: " .. Mod.Settings.SpyPlaneInclusionGenerosity);
     UI.CreateLabel(spyPlaneCardVGroup).SetText("Maximum Flight Distance: " .. Mod.Settings.SpyPlaneMaxFlightDistance);
+    if (Mod.Settings.SpyPlaneEnableLineFlight ~= false) then
+        UI.CreateLabel(spyPlaneCardVGroup).SetText("Minimum Distance Between Points (Line): " .. (Mod.Settings.SpyPlaneMinDistanceBetweenPoints or 0));
+    end
 
     if (Mod.Settings.SpyPlaneFlightStyleSteps) then
         if (Mod.Settings.SpyPlaneStepModeDistance) then
-            UI.CreateLabel(spyPlaneCardVGroup).SetText("Flight Style: Multiple Turns (Distance-based, " .. Mod.Settings.SpyPlaneMinDistancePerStep .. "-" .. Mod.Settings.SpyPlaneMaxDistancePerStep .. " per step)");
+            UI.CreateLabel(spyPlaneCardVGroup).SetText("Flight Style: Multiple Turns (Distance-based, max " .. Mod.Settings.SpyPlaneMaxDistancePerStep .. " per step)");
         else
             UI.CreateLabel(spyPlaneCardVGroup).SetText("Flight Style: Multiple Turns (Fixed-turns, " .. Mod.Settings.SpyPlaneFlightSteps .. " segments)");
         end

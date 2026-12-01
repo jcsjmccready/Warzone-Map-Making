@@ -10,6 +10,7 @@ require("Api");
 function Server_AdvanceTurn_Start(game, addNewOrder)
 	IO.ModAuth.Reset(); -- guarantees auth tokens are reset
 
+	SpyPlaneApplication.ResetSpyPlaneFlightStepPoints(game);
 	SpyPlaneApplication.RemoveExpiredSpyPlaneVisionFogMods(addNewOrder);
 	SpyPlaneApplication.AdvanceActiveSpyPlaneFlights(game, addNewOrder);
 end

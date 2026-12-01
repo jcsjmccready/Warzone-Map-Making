@@ -283,8 +283,8 @@ function SpyPlaneSendLineModeClicked(playCard)
         return;
     end
 
-    if (IsSpyPlaneFlightUnderMinDistancePerStep(SpyPlaneStartTerritoryID, SpyPlaneEndTerritoryID)) then
-        SpyPlaneEndTerritoryInstructionLabel.SetText("That flight is too short - the end territory must be at least " .. (Mod.Settings.SpyPlaneMinDistancePerStep or 0) .. " away from " .. SpyPlaneStartTerritoryName).SetColor(ERROR_COLOUR);
+    if (IsSpyPlaneFlightUnderMinDistanceBetweenPoints(SpyPlaneStartTerritoryID, SpyPlaneEndTerritoryID)) then
+        SpyPlaneEndTerritoryInstructionLabel.SetText("That flight is too short - the end territory must be at least " .. (Mod.Settings.SpyPlaneMinDistanceBetweenPoints or 0) .. " away from " .. SpyPlaneStartTerritoryName).SetColor(ERROR_COLOUR);
         return;
     end
 
@@ -498,8 +498,8 @@ function UpdateSpyPlaneFlightDistanceLabel()
     local percentOverMaxFlightDistance = GetSpyPlanePercentOverMaxFlightDistance(SpyPlaneStartTerritoryID, SpyPlaneEndTerritoryID);
     if (percentOverMaxFlightDistance ~= nil) then
         SpyPlaneEndTerritoryInstructionLabel.SetText(percentOverMaxFlightDistance .. "% > max distance").SetColor(ERROR_COLOUR);
-    elseif (IsSpyPlaneFlightUnderMinDistancePerStep(SpyPlaneStartTerritoryID, SpyPlaneEndTerritoryID)) then
-        SpyPlaneEndTerritoryInstructionLabel.SetText("< min distance per step").SetColor(ERROR_COLOUR);
+    elseif (IsSpyPlaneFlightUnderMinDistanceBetweenPoints(SpyPlaneStartTerritoryID, SpyPlaneEndTerritoryID)) then
+        SpyPlaneEndTerritoryInstructionLabel.SetText("< min distance between points").SetColor(ERROR_COLOUR);
     else
         SpyPlaneEndTerritoryInstructionLabel.SetText("");
     end
@@ -554,15 +554,15 @@ function GetSpyPlanePercentOverMaxFlightDistance(startTerritoryID, endTerritoryI
 end
 
 ---Whether the flight from startTerritoryID to endTerritoryID is shorter than
----Mod.Settings.SpyPlaneMinDistancePerStep. Only meaningful when Distance-based Steps is configured - Client_
----SaveConfigureUI.lua defaults the setting to 0 otherwise, so this never triggers in Instant/Segment-based mode.
+---Mod.Settings.SpyPlaneMinDistanceBetweenPoints. Only meaningful when Line flight is enabled - Client_
+---SaveConfigureUI.lua defaults the setting to 0 otherwise, so this never triggers when it isn't.
 ---@param startTerritoryID TerritoryID
 ---@param endTerritoryID TerritoryID
-function IsSpyPlaneFlightUnderMinDistancePerStep(startTerritoryID, endTerritoryID)
+function IsSpyPlaneFlightUnderMinDistanceBetweenPoints(startTerritoryID, endTerritoryID)
     local startTd = Game.Map.Territories[startTerritoryID];
     local endTd = Game.Map.Territories[endTerritoryID];
     local flightDistance = math.sqrt((endTd.MiddlePointX - startTd.MiddlePointX) ^ 2 + (endTd.MiddlePointY - startTd.MiddlePointY) ^ 2);
-    return flightDistance < (Mod.Settings.SpyPlaneMinDistancePerStep or 0);
+    return flightDistance < (Mod.Settings.SpyPlaneMinDistanceBetweenPoints or 0);
 end
 
 ---Filters out any territory in territoryIDs whose centerpoint is closer than minDistance to point.
@@ -585,12 +585,12 @@ function FilterSpyPlaneTerritoriesWithinMinDistance(territoryIDs, point, minDist
 end
 
 ---Whether a source and target are both selected and the flight between them is within the maximum flight
----distance and at least the minimum distance per step.
+---distance and at least the minimum distance between points.
 function IsSpyPlaneSelectionValid()
     return SpyPlaneStartTerritoryID ~= nil
         and SpyPlaneEndTerritoryID ~= nil
         and GetSpyPlanePercentOverMaxFlightDistance(SpyPlaneStartTerritoryID, SpyPlaneEndTerritoryID) == nil
-        and not IsSpyPlaneFlightUnderMinDistancePerStep(SpyPlaneStartTerritoryID, SpyPlaneEndTerritoryID);
+        and not IsSpyPlaneFlightUnderMinDistanceBetweenPoints(SpyPlaneStartTerritoryID, SpyPlaneEndTerritoryID);
 end
 
 ---Highlights the territories within the Spy Plane's reach: once both a start and end territory have been picked,
@@ -625,7 +625,7 @@ function UpdateSpyPlaneTargetRangeHighlight()
     local startTd = Game.Map.Territories[SpyPlaneStartTerritoryID];
     local startPoint = { X = startTd.MiddlePointX, Y = startTd.MiddlePointY };
     local territoriesWithinRange = Flight.GetTerritoriesNearPoints(Game, { startPoint, startPoint }, maxFlightDistance);
-    territoriesWithinRange = FilterSpyPlaneTerritoriesWithinMinDistance(territoriesWithinRange, startPoint, Mod.Settings.SpyPlaneMinDistancePerStep or 0);
+    territoriesWithinRange = FilterSpyPlaneTerritoriesWithinMinDistance(territoriesWithinRange, startPoint, Mod.Settings.SpyPlaneMinDistanceBetweenPoints or 0);
     Game.HighlightTerritories(territoriesWithinRange);
 end
 
@@ -1184,9 +1184,9 @@ function SpyPlanePathAddTerritoryHandleClick(terrDetails)
         local lastTd = Game.Map.Territories[SpyPlanePathWaypoints[#SpyPlanePathWaypoints].ID];
         local newTd = Game.Map.Territories[terrDetails.ID];
         local distance = math.sqrt((newTd.MiddlePointX - lastTd.MiddlePointX) ^ 2 + (newTd.MiddlePointY - lastTd.MiddlePointY) ^ 2);
-        local minDistancePerStep = Mod.Settings.SpyPlaneMinDistancePerStep or 0;
-        if (distance < minDistancePerStep) then
-            SpyPlanePathInstructionLabel.SetText("That territory is too close - it must be at least " .. minDistancePerStep .. " away from " .. SpyPlanePathWaypoints[#SpyPlanePathWaypoints].Name).SetColor(ERROR_COLOUR);
+        local minDistanceBetweenPoints = Mod.Settings.SpyPlaneMinDistanceBetweenPoints or 0;
+        if (distance < minDistanceBetweenPoints) then
+            SpyPlanePathInstructionLabel.SetText("That territory is too close - it must be at least " .. minDistanceBetweenPoints .. " away from " .. SpyPlanePathWaypoints[#SpyPlanePathWaypoints].Name).SetColor(ERROR_COLOUR);
             UI.InterceptNextTerritoryClick(SpyPlanePathAddTerritoryHandleClick);
             return;
         end
@@ -1325,6 +1325,6 @@ function UpdateSpyPlanePathNextTerritoryRangeHighlight()
     local lastTd = Game.Map.Territories[SpyPlanePathWaypoints[#SpyPlanePathWaypoints].ID];
     local point = { X = lastTd.MiddlePointX, Y = lastTd.MiddlePointY };
     local territoriesWithinRange = Flight.GetTerritoriesNearPoints(Game, { point, point }, remainingDistance);
-    territoriesWithinRange = FilterSpyPlaneTerritoriesWithinMinDistance(territoriesWithinRange, point, Mod.Settings.SpyPlaneMinDistancePerStep or 0);
+    territoriesWithinRange = FilterSpyPlaneTerritoriesWithinMinDistance(territoriesWithinRange, point, Mod.Settings.SpyPlaneMinDistanceBetweenPoints or 0);
     Game.HighlightTerritories(territoriesWithinRange);
 end

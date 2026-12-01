@@ -16,6 +16,37 @@ SpyPlaneApplication = {};
 ---@field ActiveSpyPlaneFlights SpyPlaneActiveFlight[] | nil # Distance-based Steps flights still in progress, cleared per-flight once each one reaches its end
 ---@field PendingSpyPlaneVisionFogModIDs GUID[] | nil # FogMod IDs granted last turn, cleared once RemoveExpiredSpyPlaneVisionFogMods removes them
 
+---@class SpyPlanePlayerGameData
+---@field CurrentTurnFlightStepPoints FlightPoint[][] | nil # One entry per "Spy Plane continues its flight" step created this turn (in creation order), each the step's real sampled curve points. Reset for every player at the start of each turn, then appended to as steps are created. Read by Client_Visual to animate the step's real path instead of a straight chord between its JumpToActionSpotOpt corners
+
+---Clears every player's SpyPlanePlayerGameData.CurrentTurnFlightStepPoints from last turn. Must run before any
+---flight is advanced or started this turn, so Client_Visual never matches a step event against a stale entry left
+---over from an earlier turn.
+---@param game GameServerHook
+function SpyPlaneApplication.ResetSpyPlaneFlightStepPoints(game)
+	local allPlayerGameData = Mod.PlayerGameData;
+	for playerID in pairs(game.Game.Players) do
+		local playerGameData = allPlayerGameData[playerID] or {};
+		playerGameData.CurrentTurnFlightStepPoints = {};
+		allPlayerGameData[playerID] = playerGameData;
+	end
+	Mod.PlayerGameData = allPlayerGameData;
+end
+
+---Records a newly-created step's full sampled curve points, read back by Client_Visual (see
+---SpyPlanePlayerGameData.CurrentTurnFlightStepPoints).
+---@param playerID PlayerID
+---@param points FlightPoint[]
+local function AppendSpyPlaneFlightStepPoints(playerID, points)
+	local allPlayerGameData = Mod.PlayerGameData;
+	local playerGameData = allPlayerGameData[playerID] or {};
+	local stepPointsList = playerGameData.CurrentTurnFlightStepPoints or {};
+	table.insert(stepPointsList, points);
+	playerGameData.CurrentTurnFlightStepPoints = stepPointsList;
+	allPlayerGameData[playerID] = playerGameData;
+	Mod.PlayerGameData = allPlayerGameData;
+end
+
 ---Grants the given player Visible fog of the given territories for the remainder of this turn only, registering
 ---the FogMod so RemoveExpiredSpyPlaneVisionFogMods removes it again at the start of the player's next turn. Shared
 ---by Instant's single whole-flight reveal and each individual step of a Distance-based Steps flight.
@@ -47,6 +78,7 @@ local function AdvanceSpyPlaneFlightStep(game, flight, inclusionGenerosity, addN
 
 	local coveredTerritories = Flight.GetTerritoriesNearPoints(game, result.Points, inclusionGenerosity);
 	local fogMod = GrantSpyPlaneVisionForTurn(coveredTerritories, flight.PlayerID);
+	AppendSpyPlaneFlightStepPoints(flight.PlayerID, result.Points);
 
 	--label whichever territory is closest to this step's leading edge (as far as the plane has gotten this turn)
 	--as the plane's current position

@@ -6,14 +6,15 @@ require("Visuals.Vertex");
 require("Visuals.VertexArray");
 require("Visuals.2D.Rectangle");
 require("Visuals.2D.Triangle");
-require("Visuals.Animation.AnimationBuilder");
-require("Visuals.Animation.MoveAnimation");
 
 local PLANE_VISUAL_SIZE = 12;
-local PLANE_VISUAL_DURATION_MS = 2000;
+local PLANE_VISUAL_SPEED_UNITS_PER_SECOND = 400;
+local PLANE_VISUAL_MIN_DURATION_MS = 1500;
+local PLANE_VISUAL_MAX_DURATION_MS = 10000;
 local PLANE_VISUAL_COLOR = "#222222";
 local PLANE_VISUAL_OUTLINE_PADDING = 2;
 local PLANE_VISUAL_LOOP_SEGMENTS = 16;
+local SPY_PLANE_STEP_POINTS_MATCH_EPSILON = 0.01;
 
 ---Perceived brightness (0-255) of a "#RRGGBB" hex color, via the standard luminance weighting.
 ---@param hexColor string
@@ -115,43 +116,102 @@ end
 ---@param anchorX number
 ---@param anchorY number
 ---@param frames VisualFrame[]
-function ApplySpyPlaneVisual(visual, plane, anchorX, anchorY, frames)
+---@param durationMs number
+function ApplySpyPlaneVisual(visual, plane, anchorX, anchorY, frames, durationMs)
     visual.SetTriangles(plane:GetTriangles())
         .SetAnchorPoint(anchorX, anchorY)
         .SetVertices(plane:GetVertices())
         .SetColors(plane:GetColors())
-        .SetDuration(PLANE_VISUAL_DURATION_MS)
+        .SetDuration(durationMs)
         .SetFrames(frames);
 end
 
----Animates the plane flying a single straight segment - used both for one step of a Steps flight and for an
----Instant Line/Path flight's whole route. Built facing +X, then rotated in place to the segment's heading before
----being animated across that same relative displacement so it travels the segment nose-first. RevolveZ (not
----RotateZ) is used deliberately - RotateZ pivots around the shape's own bounding-box center, which isn't the
----origin for this asymmetric silhouette, so it would shift the shape away from the anchor point SetAnchorPoint
----pins to the flight's start.
----@param visual Visual
+---Total length (sum of consecutive segment lengths) of an ordered list of points.
+---@param points FlightPoint[]
+---@return number
+function GetSpyPlanePathLength(points)
+    local length = 0;
+    for i = 2, #points do
+        length = length + math.sqrt((points[i].X - points[i - 1].X) ^ 2 + (points[i].Y - points[i - 1].Y) ^ 2);
+    end
+    return length;
+end
+
+---Duration (ms) to animate a path of the given length at PLANE_VISUAL_SPEED_UNITS_PER_SECOND, clamped to the
+---Visual API's own [1, 10000] range so a very short or very long flight doesn't look instant or unbearably slow.
+---@param pathLength number
+---@return number
+function GetSpyPlaneAnimationDurationMs(pathLength)
+    local durationMs = pathLength / PLANE_VISUAL_SPEED_UNITS_PER_SECOND * 1000;
+    return math.min(PLANE_VISUAL_MAX_DURATION_MS, math.max(PLANE_VISUAL_MIN_DURATION_MS, durationMs));
+end
+
+---Finds this turn's recorded sampled points (SpyPlanePlayerGameData.CurrentTurnFlightStepPoints) for the step
+---whose two endpoints match spot's corners, if any. Falls back harmlessly to nil when this player's own flight
+---data doesn't have a matching entry - e.g. viewing another player's event, or scrolling back through an earlier
+---turn's history after this turn's data has moved on - in which case the caller draws a straight chord instead.
 ---@param spot RectangleVM
+---@return FlightPoint[]?
+function FindSpyPlaneMatchingStepPoints(spot)
+    local stepPointsList = Mod.PlayerGameData.CurrentTurnFlightStepPoints;
+    if (stepPointsList == nil) then return nil; end
+
+    for _, points in ipairs(stepPointsList) do
+        local first = points[1];
+        local last = points[#points];
+        if (math.abs(first.X - spot.Left) < SPY_PLANE_STEP_POINTS_MATCH_EPSILON
+            and math.abs(first.Y - spot.Top) < SPY_PLANE_STEP_POINTS_MATCH_EPSILON
+            and math.abs(last.X - spot.Right) < SPY_PLANE_STEP_POINTS_MATCH_EPSILON
+            and math.abs(last.Y - spot.Bottom) < SPY_PLANE_STEP_POINTS_MATCH_EPSILON) then
+            return points;
+        end
+    end
+    return nil;
+end
+
+---Animates the plane flying through an ordered list of real-world points (at least 2), reorienting at each
+---segment so it noses along whatever curve the points trace - used both for a straight Instant Line/Path flight's
+---two endpoints and for a Steps flight's real per-step sampled points (see FindSpyPlaneMatchingStepPoints), which
+---may bend partway through a single step's animation (e.g. a Circle step's points sample its true arc). The shape
+---is rebuilt and rotated fresh for every frame - unlike a single straight segment, the heading isn't constant
+---across the whole animation.
+---@param visual Visual
+---@param points FlightPoint[] # At least 2, in travel order
 ---@param bodyColor string? # "#RRGGBB"
-function AnimateSpyPlaneStraightFlight(visual, spot, bodyColor)
-    local dx = spot.Right - spot.Left;
-    local dy = spot.Bottom - spot.Top;
+function AnimateSpyPlaneAlongPoints(visual, points, bodyColor)
+    local anchorX, anchorY = points[1].X, points[1].Y;
+    local segmentCount = #points - 1;
 
-    local plane = CreateSpyPlaneVisualShape(bodyColor);
-    plane:RevolveZ(GetSpyPlaneHeadingDegrees(dx, dy));
-    plane:AddAnimation(MoveAnimation:Create(dx, dy));
+    local frames = {};
+    for i, point in ipairs(points) do
+        local segmentIndex = math.min(i, segmentCount);
+        local segmentStart = points[segmentIndex];
+        local segmentEnd = points[segmentIndex + 1];
+        local heading = GetSpyPlaneHeadingDegrees(segmentEnd.X - segmentStart.X, segmentEnd.Y - segmentStart.Y);
 
-    ApplySpyPlaneVisual(visual, plane, spot.Left, spot.Top, AnimationBuilder:Create(plane):Build());
+        local plane = CreateSpyPlaneVisualShape(bodyColor);
+        plane:RevolveZ(heading);
+
+        local offsetX = point.X - anchorX;
+        local offsetY = point.Y - anchorY;
+        local frameVertices = VertexArray();
+        for _, v in ipairs(plane:GetVertices()) do
+            frameVertices:Add(Vertex(v[1] + offsetX, v[2] + offsetY, v[3]));
+        end
+
+        table.insert(frames, { t = (i - 1) / segmentCount, Vertices = frameVertices, Colors = plane:GetColors() });
+    end
+
+    local durationMs = GetSpyPlaneAnimationDurationMs(GetSpyPlanePathLength(points));
+    ApplySpyPlaneVisual(visual, CreateSpyPlaneVisualShape(bodyColor), anchorX, anchorY, frames, durationMs);
 end
 
 ---Animates the plane flying a full loop - used for an Instant Circle flight, whose single event only carries the
 ---loop's bounding square (JumpToActionSpotOpt was built as center +/- radius on both axes, from which the
 ---center and radius can be recovered, but not the direction, which isn't carried by the event at all - always
----animated clockwise starting at the top, matching Application.lua's starting angle).
----Frames are built by hand rather than chaining one MoveAnimation per segment onto a single AnimationBuilder
----pass: AnimationBuilder derives each animation's progress from the time elapsed since the previous keyframe, so
----back-to-back animations sharing an exact boundary time both end up applying their full movement on that same
----boundary frame, corrupting the path. Pre-computing each frame's absolute vertex positions sidesteps that.
+---animated clockwise starting at the top, matching Application.lua's starting angle). Sampled into
+---PLANE_VISUAL_LOOP_SEGMENTS straight sub-segments and handed to AnimateSpyPlaneAlongPoints, so the plane
+---reorients around the loop instead of holding a single fixed heading.
 ---@param visual Visual
 ---@param spot RectangleVM
 ---@param bodyColor string? # "#RRGGBB"
@@ -163,29 +223,10 @@ function AnimateSpyPlaneLoopFlight(visual, spot, bodyColor)
     local points = {};
     for i = 0, PLANE_VISUAL_LOOP_SEGMENTS do
         local angle = -math.pi / 2 + (i / PLANE_VISUAL_LOOP_SEGMENTS) * 2 * math.pi;
-        table.insert(points, { X = math.cos(angle) * radius, Y = math.sin(angle) * radius });
-    end
-    local startPoint = points[1];
-
-    local plane = CreateSpyPlaneVisualShape(bodyColor);
-    plane:RevolveZ(GetSpyPlaneHeadingDegrees(points[2].X - startPoint.X, points[2].Y - startPoint.Y));
-    local baseVertices = plane:GetVertices();
-    local baseColors = plane:GetColors();
-
-    local frames = {};
-    for i, point in ipairs(points) do
-        local offsetX = point.X - startPoint.X;
-        local offsetY = point.Y - startPoint.Y;
-
-        local frameVertices = VertexArray();
-        for _, v in ipairs(baseVertices) do
-            frameVertices:Add(Vertex(v[1] + offsetX, v[2] + offsetY, v[3]));
-        end
-
-        table.insert(frames, { t = (i - 1) / PLANE_VISUAL_LOOP_SEGMENTS, Vertices = frameVertices, Colors = baseColors });
+        table.insert(points, { X = centerX + math.cos(angle) * radius, Y = centerY + math.sin(angle) * radius });
     end
 
-    ApplySpyPlaneVisual(visual, plane, centerX + startPoint.X, centerY + startPoint.Y, frames);
+    AnimateSpyPlaneAlongPoints(visual, points, bodyColor);
 end
 
 ---Client_Visual hook
@@ -201,19 +242,20 @@ function Client_Visual(game, order, visual)
 
     local isInstant = Mod.Settings.SpyPlaneFlightStyleInstant == true;
 
-    --every mode's per-step "continues its flight" event already carries just that step's real segment via
-    --JumpToActionSpotOpt - correct as a straight chord even for Circle, since each step's two points are sampled
-    --directly off the loop's true path. The main "Flies a Spy Plane..." event only matches what's revealed this
-    --turn on an Instant flight (on Steps it's covered by the first step's own "continues its flight" event
-    --instead) - and for Circle specifically, that main event's JumpToActionSpotOpt is the loop's bounding square,
-    --not a single segment, so it needs the full-loop animation instead of the straight-line one
+    --the main "Flies a Spy Plane..." event only matches what's revealed this turn on an Instant flight (on Steps
+    --it's covered by the first step's own "continues its flight" event instead) - and for Circle specifically,
+    --that main event's JumpToActionSpotOpt is the loop's bounding square, not a single segment, so it needs the
+    --full-loop animation instead of the point-to-point one
     local isStepSegment = order.Message == "Spy Plane continues its flight";
     local isInstantCircleFlight = isInstant and startsWith(order.Message, "Flies a Spy Plane in a circle around");
     local isInstantStraightFlight = isInstant and not isInstantCircleFlight and startsWith(order.Message, "Flies a Spy Plane");
 
     local bodyColor = GetSpyPlanePlayerColor(game, order.PlayerID);
-    if (isStepSegment or isInstantStraightFlight) then
-        AnimateSpyPlaneStraightFlight(visual, spot, bodyColor);
+    if (isStepSegment) then
+        local points = FindSpyPlaneMatchingStepPoints(spot) or { { X = spot.Left, Y = spot.Top }, { X = spot.Right, Y = spot.Bottom } };
+        AnimateSpyPlaneAlongPoints(visual, points, bodyColor);
+    elseif (isInstantStraightFlight) then
+        AnimateSpyPlaneAlongPoints(visual, { { X = spot.Left, Y = spot.Top }, { X = spot.Right, Y = spot.Bottom } }, bodyColor);
     elseif (isInstantCircleFlight) then
         AnimateSpyPlaneLoopFlight(visual, spot, bodyColor);
     end

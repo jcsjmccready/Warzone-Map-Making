@@ -17,6 +17,11 @@ require("Flight.Path");
 ---@field Points FlightPoint[] # Points covering the step just taken (feed into Flight.GetTerritoriesNearPoints)
 ---@field IsComplete boolean # True once DistanceCovered has reached Path.TotalLength
 
+--summing a non-exact StepDistance across several Advance calls can leave DistanceCovered a hair under TotalLength
+--on what should be the final step (floating-point drift) - without this, that leftover hair becomes its own
+--near-zero extra step next turn, since DistanceCovered < TotalLength stays true
+local FLIGHT_PROGRESS_EPSILON = 0.01;
+
 ---@param path FlightPath
 ---@param stepDistance number
 ---@return FlightProgress
@@ -34,7 +39,10 @@ end
 ---@return FlightStepResult
 function Flight.Advance(progress)
 	local stepStart = progress.DistanceCovered;
-	local stepEnd = math.min(progress.Path.TotalLength, stepStart + progress.StepDistance);
+	local stepEnd = stepStart + progress.StepDistance;
+	if (stepEnd >= progress.Path.TotalLength - FLIGHT_PROGRESS_EPSILON) then
+		stepEnd = progress.Path.TotalLength;
+	end
 
 	local points = Flight.PointsBetween(progress.Path, stepStart, stepEnd);
 	progress.DistanceCovered = stepEnd;

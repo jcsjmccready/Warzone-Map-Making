@@ -64,6 +64,17 @@ function Create_SpyPlaneCard_SubOptions_UI(rootParent)
         .SetText('Flies directly between two territories (A-B)')
         .SetColor(BUTTON_COLOURS.DarkGray);
 
+    local spyPlaneMinDistanceBetweenPointsHeading = UI.CreateVerticalLayoutGroup(spyPlaneCardVHeading);
+    if (spyPlaneEnableLineFlight.GetIsChecked()) then
+        Create_SpyPlaneMinDistanceBetweenPoints_UI(spyPlaneMinDistanceBetweenPointsHeading);
+    end
+    spyPlaneEnableLineFlight.SetOnValueChanged(function()
+        UI.Destroy(spyPlaneMinDistanceBetweenPointsVHeading);
+        if (spyPlaneEnableLineFlight.GetIsChecked()) then
+            Create_SpyPlaneMinDistanceBetweenPoints_UI(spyPlaneMinDistanceBetweenPointsHeading);
+        end
+    end);
+
     local circleFlightHorz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
     UI.CreateImage(circleFlightHorz)
         .SetSprite('Circle.png')
@@ -144,6 +155,17 @@ function Create_SpyPlaneCard_SubOptions_UI(rootParent)
     end
 end
 
+function Create_SpyPlaneMinDistanceBetweenPoints_UI(rootParent)
+    spyPlaneMinDistanceBetweenPointsVHeading = UI.CreateVerticalLayoutGroup(rootParent);
+
+    local horz = UI.CreateHorizontalLayoutGroup(spyPlaneMinDistanceBetweenPointsVHeading);
+    UI.CreateLabel(horz).SetText('Minimum distance between points').SetPreferredWidth(290);
+    spyPlaneMinDistanceBetweenPoints = UI.CreateNumberInputField(horz)
+        .SetSliderMinValue(0)
+        .SetSliderMaxValue(1000)
+        .SetValue(Mod.Settings.SpyPlaneMinDistanceBetweenPoints or 50);
+end
+
 function Create_SpyPlaneFlightSteps_SubOptions_UI(rootParent)
     spyPlaneFlightStepsVHeading = UI.CreateVerticalLayoutGroup(rootParent);
 
@@ -206,13 +228,6 @@ end
 
 function Create_SpyPlaneStepModeDistance_SubOptions_UI(rootParent)
     spyPlaneMaxDistancePerStepVHeading = UI.CreateVerticalLayoutGroup(rootParent);
-
-    local horz = UI.CreateHorizontalLayoutGroup(spyPlaneMaxDistancePerStepVHeading);
-    UI.CreateLabel(horz).SetText('Minimum distance per step').SetPreferredWidth(290);
-    spyPlaneMinDistancePerStep = UI.CreateNumberInputField(horz)
-        .SetSliderMinValue(0)
-        .SetSliderMaxValue(1000)
-        .SetValue(Mod.Settings.SpyPlaneMinDistancePerStep or 50);
 
     local horz = UI.CreateHorizontalLayoutGroup(spyPlaneMaxDistancePerStepVHeading);
     UI.CreateLabel(horz).SetText('Maximum distance per step').SetPreferredWidth(290);
