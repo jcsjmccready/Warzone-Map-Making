@@ -54,7 +54,7 @@ function Client_PresentPlayCardUI(game, cardInstance, playCard, closeCardsDialog
                 local td = game.Map.Territories[TargetTerritoryID];
                 local jumpToSpot = WL.RectangleVM.Create(td.MiddlePointX, td.MiddlePointY, td.MiddlePointX, td.MiddlePointY);
 
-                if (playCard("Fire a Flak Gun at " .. TargetTerritoryName, "ShootFlakGun_" .. TargetTerritoryID, WL.TurnPhase.Deploys, {}, jumpToSpot)) then
+                if (playCard("Fire a Flak Gun at " .. TargetTerritoryName, "ShootFlakGun_" .. TargetTerritoryID, WL.TurnPhase.BombCards, {}, jumpToSpot)) then
                     Game.HighlightTerritories({});
                     close();
                 end

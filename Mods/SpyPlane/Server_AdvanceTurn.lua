@@ -10,9 +10,9 @@ require("Api");
 function Server_AdvanceTurn_Start(game, addNewOrder)
 	IO.ModAuth.Reset(); -- guarantees auth tokens are reset
 
-	SpyPlaneApplication.ResetSpyPlaneFlightStepPoints(game);
+	SpyPlaneApplication.ResetPendingFlakGunShots();
 	SpyPlaneApplication.RemoveExpiredSpyPlaneVisionFogMods(addNewOrder);
-	SpyPlaneApplication.AdvanceActiveSpyPlaneFlights(game, addNewOrder);
+	SpyPlaneApplication.ResetAdvanceActiveFlightsDeferredAction();
 end
 
 ---Server_AdvanceTurn_Order hook
@@ -26,6 +26,8 @@ function Server_AdvanceTurn_Order(game, order, result, skipThisOrder, addNewOrde
 	if (SpyPlaneApi.HandleOrder(order, game, addNewOrder, skipThisOrder)) then
 		return;
 	end
+
+	SpyPlaneApplication.RunDeferredAdvanceSpyPlaneFlightsIfDue(game, order, addNewOrder);
 
 	if (order.proxyType == 'GameOrderPlayCardCustom' and startsWith(order.ModData, "FlySpyPlaneLine_")) then
 		---@cast order GameOrderPlayCardCustom
@@ -53,4 +55,11 @@ function Server_AdvanceTurn_Order(game, order, result, skipThisOrder, addNewOrde
 		end
 		SpyPlaneApplication.FlySpyPlanePath(game, addNewOrder, order.PlayerID, territoryIDs, order.Description);
 	end
+end
+
+---Server_AdvanceTurn_End hook
+---@param game GameServerHook
+---@param addNewOrder fun(order: GameOrder) # Adds a game order, will be processed before any of the rest of the orders
+function Server_AdvanceTurn_End(game, addNewOrder)
+	SpyPlaneApplication.RunDeferredAdvanceSpyPlaneFlightsAtEndOfTurnIfDue(game, addNewOrder);
 end

@@ -37,5 +37,12 @@ function Client_PresentSettingsUI(rootParent)
         if (Mod.Settings.FlakGunDestinationDamagesArmies) then
             UI.CreateLabel(flakGunCardVGroup).SetText("  Damage: " .. math.floor((Mod.Settings.FlakGunDestinationDamagePercent or 0) * 100) .. "% (minimum " .. (Mod.Settings.FlakGunDestinationMinDamage or 0) .. " armies)");
         end
+
+        UI.CreateLabel(flakGunCardVGroup).SetText("");
+    end
+
+    if (Mod.Settings.FlakGunSpyPlaneInteractionEnabled) then
+        UI.CreateLabel(flakGunCardVGroup).SetText("Spy Plane Interaction:").SetColor(SUBHEADING_COLOUR);
+        UI.CreateLabel(flakGunCardVGroup).SetText("Destroys Plane If: " .. (Mod.Settings.FlakGunDestroyPlaneOnFlightPath and "Hits flight path" or "Hits current location (at end of turn)"));
     end
 end

@@ -2,13 +2,4 @@
 ---@param settings GameSettings # Read-only GameSettings object
 ---@param alert fun(message: string) # When invoked, it will show a pop-up for the client with the message. It will also abort the game creation
 function Client_CreateGame(settings, alert)
-    local includesAirlift = settings.Cards ~= nil and settings.Cards[WL.CardID.Airlift] ~= nil;
-
-    if (not includesAirlift) then
-        alert("You must include the Airlift card for the Flak Gun card mod to work.");
-    end
-
-    if (not Mod.Settings.FlakGunAirliftInteractionEnabled) then
-        alert("The Flak Gun card must have Airlift Interaction enabled.");
-    end
 end

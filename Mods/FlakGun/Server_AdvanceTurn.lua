@@ -14,7 +14,10 @@ function Server_AdvanceTurn_Start(game, addNewOrder)
 	-- carries over from one turn to the next
 	local priv = Mod.PrivateGameData --[[@as FlakGunPrivateGameData]];
 	priv.ActiveFlakGuns = {};
+	priv.PreFiredFlakGunCardInstanceIDs = {};
 	Mod.PrivateGameData = priv;
+
+	FlakGunApplication.PreFireQueuedFlakGunShots(game, addNewOrder);
 end
 
 ---Server_AdvanceTurn_Order hook
@@ -31,6 +34,12 @@ function Server_AdvanceTurn_Order(game, order, result, skipThisOrder, addNewOrde
 
 	if (order.proxyType == 'GameOrderPlayCardCustom' and startsWith(order.ModData, "ShootFlakGun_")) then
 		---@cast order GameOrderPlayCardCustom
+		-- already fired by the Server_AdvanceTurn_Start lookahead - see FlakGunApplication.PreFireQueuedFlakGunShots
+		if (FlakGunApplication.WasFlakGunShotPreFired(order.CardInstanceID)) then
+			skipThisOrder(WL.ModOrderControl.SkipAndSupressSkippedMessage);
+			return;
+		end
+
 		local targetTerritoryID = tonumber(string.sub(order.ModData, string.len("ShootFlakGun_") + 1)) or 0;
 		local isOriginalCard = order.CustomCardID == Mod.Settings.FlakGunCardID;
 		FlakGunApplication.FireFlakGun(game, addNewOrder, order.PlayerID, targetTerritoryID, order.Description, isOriginalCard);

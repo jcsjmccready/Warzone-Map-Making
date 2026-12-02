@@ -1,5 +1,8 @@
 require("Utilities");
 require("Interface");
+require("CommonUtils");
+require("IO.Reader");
+require("IO.Writer");
 require("Flight.Flight");
 require("Flight.Path");
 require("Flight.Progress");
@@ -12,39 +15,98 @@ SpyPlaneApplication = {};
 ---@field PlayerID PlayerID # The player who played the Spy Plane card
 ---@field EndTerritoryID TerritoryID # The territory the player originally selected as the flight's destination, annotated on every step
 
+---@class PendingFlakGunShot # One Flak Gun shot recorded this turn, checked against a flight's prospective movement before it's revealed
+---@field ShooterPlayerID PlayerID
+---@field TerritoryID TerritoryID
+---@field AreaOfEffect integer
+---@field CheckEntireFlightPath boolean
+
 ---@class SpyPlanePrivateGameData
 ---@field ActiveSpyPlaneFlights SpyPlaneActiveFlight[] | nil # Distance-based Steps flights still in progress, cleared per-flight once each one reaches its end
 ---@field PendingSpyPlaneVisionFogModIDs GUID[] | nil # FogMod IDs granted last turn, cleared once RemoveExpiredSpyPlaneVisionFogMods removes them
+---@field PendingFlakGunShotsThisTurn PendingFlakGunShot[] | nil # Reset to empty at the start of every turn
+---@field AdvanceActiveFlightsDeferredAction PhaseDeferredAction | nil # Set fresh every turn in Server_AdvanceTurn_Start; AdvanceActiveSpyPlaneFlights runs once it's due
 
----@class SpyPlanePlayerGameData
----@field CurrentTurnFlightStepPoints FlightPoint[][] | nil # One entry per "Spy Plane continues its flight" step created this turn (in creation order), each the step's real sampled curve points. Reset for every player at the start of each turn, then appended to as steps are created. Read by Client_Visual to animate the step's real path instead of a straight chord between its JumpToActionSpotOpt corners
-
----Clears every player's SpyPlanePlayerGameData.CurrentTurnFlightStepPoints from last turn. Must run before any
----flight is advanced or started this turn, so Client_Visual never matches a step event against a stale entry left
----over from an earlier turn.
----@param game GameServerHook
-function SpyPlaneApplication.ResetSpyPlaneFlightStepPoints(game)
-	local allPlayerGameData = Mod.PlayerGameData;
-	for playerID in pairs(game.Game.Players) do
-		local playerGameData = allPlayerGameData[playerID] or {};
-		playerGameData.CurrentTurnFlightStepPoints = {};
-		allPlayerGameData[playerID] = playerGameData;
-	end
-	Mod.PlayerGameData = allPlayerGameData;
+---Clears every pending Flak Gun shot from last turn. Must run before any flight is advanced or started this turn.
+function SpyPlaneApplication.ResetPendingFlakGunShots()
+	local priv = Mod.PrivateGameData --[[@as SpyPlanePrivateGameData]];
+	priv.PendingFlakGunShotsThisTurn = {};
+	Mod.PrivateGameData = priv;
 end
 
----Records a newly-created step's full sampled curve points, read back by Client_Visual (see
----SpyPlanePlayerGameData.CurrentTurnFlightStepPoints).
----@param playerID PlayerID
+---Records a Flak Gun shot for this turn, checked against every flight's prospective movement before it's
+---revealed - see FindSpyPlaneFlakGunHit.
+---@param shooterPlayerID PlayerID
+---@param territoryID TerritoryID
+---@param areaOfEffect integer
+---@param checkEntireFlightPath boolean
+function SpyPlaneApplication.RecordFlakGunShot(shooterPlayerID, territoryID, areaOfEffect, checkEntireFlightPath)
+	local priv = Mod.PrivateGameData --[[@as SpyPlanePrivateGameData]];
+	local shots = priv.PendingFlakGunShotsThisTurn or {};
+	table.insert(shots, {
+		ShooterPlayerID = shooterPlayerID,
+		TerritoryID = territoryID,
+		AreaOfEffect = areaOfEffect,
+		CheckEntireFlightPath = checkEntireFlightPath,
+	});
+	priv.PendingFlakGunShotsThisTurn = shots;
+	Mod.PrivateGameData = priv;
+end
+
+---Checks points against every pending Flak Gun shot recorded this turn, using maxDistanceFromLine as how close a
+---territory must come to points to count as hit (matching the generosity used elsewhere for territory coverage,
+---so a shot can hit anywhere the flight's own vision would reach). Returns the earliest point index hit and the
+---shot responsible, or nil, nil if nothing hit. A "hits current location" shot only checks how close the last
+---point comes to each of its area-of-effect territories; a "hits flight path" shot checks the whole point-chain
+---and stops at whichever area-of-effect territory it reaches first.
+---@param game GameServerHook
 ---@param points FlightPoint[]
-local function AppendSpyPlaneFlightStepPoints(playerID, points)
-	local allPlayerGameData = Mod.PlayerGameData;
-	local playerGameData = allPlayerGameData[playerID] or {};
-	local stepPointsList = playerGameData.CurrentTurnFlightStepPoints or {};
-	table.insert(stepPointsList, points);
-	playerGameData.CurrentTurnFlightStepPoints = stepPointsList;
-	allPlayerGameData[playerID] = playerGameData;
-	Mod.PlayerGameData = allPlayerGameData;
+---@param maxDistanceFromLine number
+---@return integer | nil hitPointIndex
+---@return PendingFlakGunShot | nil hitByShot
+local function FindSpyPlaneFlakGunHit(game, points, maxDistanceFromLine)
+	local shots = (Mod.PrivateGameData --[[@as SpyPlanePrivateGameData]]).PendingFlakGunShotsThisTurn or {};
+
+	local earliestHitIndex = nil;
+	local earliestHitShot = nil;
+	for _, shot in ipairs(shots) do
+		local areaTerritoryIDs = GetTerritoriesWithinDistance(game, shot.TerritoryID, shot.AreaOfEffect);
+
+		if (shot.CheckEntireFlightPath) then
+			for _, areaTerritoryID in ipairs(areaTerritoryIDs) do
+				local hitIndex = Flight.FindEarliestPointIndexNearTerritory(game, points, areaTerritoryID, maxDistanceFromLine);
+				if (hitIndex ~= nil and (earliestHitIndex == nil or hitIndex < earliestHitIndex)) then
+					earliestHitIndex = hitIndex;
+					earliestHitShot = shot;
+				end
+			end
+		else
+			local lastPoint = points[#points];
+			for _, areaTerritoryID in ipairs(areaTerritoryIDs) do
+				local td = game.Map.Territories[areaTerritoryID];
+				local dx, dy = td.MiddlePointX - lastPoint.X, td.MiddlePointY - lastPoint.Y;
+				if (math.sqrt(dx * dx + dy * dy) <= maxDistanceFromLine) then
+					if (earliestHitIndex == nil or #points < earliestHitIndex) then
+						earliestHitIndex = #points;
+						earliestHitShot = shot;
+					end
+					break;
+				end
+			end
+		end
+	end
+
+	return earliestHitIndex, earliestHitShot;
+end
+
+---Returns the prefix of points up to and including index hitIndex.
+---@param points FlightPoint[]
+---@param hitIndex integer
+---@return FlightPoint[]
+local function TruncatePointsAtHit(points, hitIndex)
+	local truncated = {};
+	for i = 1, hitIndex do table.insert(truncated, points[i]); end
+	return truncated;
 end
 
 ---Grants the given player Visible fog of the given territories for the remainder of this turn only, registering
@@ -64,6 +126,42 @@ local function GrantSpyPlaneVisionForTurn(coveredTerritories, playerID)
 	return fogMod;
 end
 
+---Fires the orders behind a flight's movement this turn: a GameOrderCustom per viewer carrying the flight's
+---exact points (Client_Visual decodes these straight from Payload and animates them verbatim - truncated at a
+---hit or not, straight or curved, it doesn't matter), fired first so the plane is seen flying; then a
+---GameOrderEvent owned by the flight's player carrying only the resulting fog change, fired last. GameOrderCustom
+---has no VisibleToOpt, so an extra viewer (e.g. the shooter that destroyed it) needs its own copy of the order.
+---@param flightPlayerID PlayerID
+---@param extraViewerPlayerID PlayerID | nil
+---@param message string
+---@param points FlightPoint[]
+---@param annotations table<TerritoryID, TerritoryAnnotation>
+---@param coveredTerritories TerritoryID[]
+---@param addNewOrder fun(order: GameOrder)
+local function RevealSpyPlaneMovement(flightPlayerID, extraViewerPlayerID, message, points, annotations, coveredTerritories, addNewOrder)
+	local firstPoint = points[1];
+	local lastPoint = points[#points];
+	local spot = WL.RectangleVM.Create(firstPoint.X, firstPoint.Y, lastPoint.X, lastPoint.Y);
+	local payload = IO.Writer.Write(points);
+
+	local viewerPlayerIDs = { flightPlayerID };
+	if (extraViewerPlayerID ~= nil and extraViewerPlayerID ~= flightPlayerID) then
+		table.insert(viewerPlayerIDs, extraViewerPlayerID);
+	end
+
+	for _, viewerPlayerID in ipairs(viewerPlayerIDs) do
+		local visualOrder = WL.GameOrderCustom.Create(viewerPlayerID, message, payload, nil, nil);
+		visualOrder.Icon = "Plane";
+		visualOrder.JumpToActionSpotOpt = spot;
+		visualOrder.TerritoryAnnotationsOpt = annotations;
+		addNewOrder(visualOrder);
+	end
+
+	local fogEvent = WL.GameOrderEvent.Create(flightPlayerID, message, {}, {});
+	fogEvent.FogModsOpt = { GrantSpyPlaneVisionForTurn(coveredTerritories, flightPlayerID) };
+	addNewOrder(fogEvent);
+end
+
 ---Grants vision of the next strip of territories along an in-progress Distance-based Steps flight (from wherever
 ---it left off, up to its Flight.ComputeStepDistance-sized step further along). Used both for a flight's first
 ---step (played as part of its own order) and every subsequent step (advanced automatically by
@@ -73,26 +171,28 @@ end
 ---@param inclusionGenerosity number
 ---@param addNewOrder fun(order: GameOrder)
 ---@param isFirstStep boolean|nil # If true, also annotates the flight's actual starting territory (distinct from this step's current-location annotation, which is based on the step's midpoint and may not match the true start)
+---@return boolean isDestroyed # True if a pending Flak Gun shot hit this step, in which case the flight must not continue
 local function AdvanceSpyPlaneFlightStep(game, flight, inclusionGenerosity, addNewOrder, isFirstStep)
 	local result = Flight.Advance(flight.Progress);
+	local points = result.Points;
 
-	local coveredTerritories = Flight.GetTerritoriesNearPoints(game, result.Points, inclusionGenerosity);
-	local fogMod = GrantSpyPlaneVisionForTurn(coveredTerritories, flight.PlayerID);
-	AppendSpyPlaneFlightStepPoints(flight.PlayerID, result.Points);
+	local hitPointIndex, hitShot = FindSpyPlaneFlakGunHit(game, points, inclusionGenerosity);
+	local isDestroyed = hitShot ~= nil;
+	if (isDestroyed) then
+		---@cast hitPointIndex integer
+		points = TruncatePointsAtHit(points, hitPointIndex);
+	end
+
+	local coveredTerritories = Flight.GetTerritoriesNearPoints(game, points, inclusionGenerosity);
 
 	--label whichever territory is closest to this step's leading edge (as far as the plane has gotten this turn)
 	--as the plane's current position
-	local firstPoint = result.Points[1];
-	local lastPoint = result.Points[#result.Points];
+	local lastPoint = points[#points];
 	local nearestTerritoryID = Flight.FindNearestTerritory(game, lastPoint.X, lastPoint.Y);
 
-	local event = WL.GameOrderEvent.Create(flight.PlayerID, "Spy Plane continues its flight", {}, {});
-	event.Icon = "Plane";
-	event.FogModsOpt = { fogMod };
-	event.JumpToActionSpotOpt = WL.RectangleVM.Create(firstPoint.X, firstPoint.Y, lastPoint.X, lastPoint.Y);
-
+	local message = isDestroyed and "Spy Plane Destroyed" or "Spy Plane continues its flight";
 	local annotations = {
-		[nearestTerritoryID] = WL.TerritoryAnnotation.Create("Spy Plane", 8, GetColourIntegerFromHex(BUTTON_COLOURS.DarkGray)),
+		[nearestTerritoryID] = WL.TerritoryAnnotation.Create(isDestroyed and "Spy Plane Destroyed" or "Spy Plane", 8, GetColourIntegerFromHex(isDestroyed and BUTTON_COLOURS.Cordovan or BUTTON_COLOURS.DarkGray)),
 	};
 	if (isFirstStep) then
 		local startPoint = Flight.PointAt(flight.Progress.Path, 0);
@@ -102,9 +202,15 @@ local function AdvanceSpyPlaneFlightStep(game, flight, inclusionGenerosity, addN
 			annotations[startTerritoryID] = WL.TerritoryAnnotation.Create("Spy Plane Start", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Charcoal));
 		end
 	end
-	event.TerritoryAnnotationsOpt = annotations;
 
-	addNewOrder(event);
+	local extraViewerPlayerID = nil;
+	if (isDestroyed) then
+		---@cast hitShot PendingFlakGunShot
+		extraViewerPlayerID = hitShot.ShooterPlayerID;
+	end
+
+	RevealSpyPlaneMovement(flight.PlayerID, extraViewerPlayerID, message, points, annotations, coveredTerritories, addNewOrder);
+	return isDestroyed;
 end
 
 ---Computes the per-step distance for a Steps flight, matching whichever step mode (Distance-based or
@@ -141,9 +247,9 @@ local function StartSpyPlaneStepsFlight(game, path, playerID, endTerritoryID, in
 		EndTerritoryID = endTerritoryID,
 	};
 
-	AdvanceSpyPlaneFlightStep(game, flight, inclusionGenerosity, addNewOrder, true);
+	local isDestroyed = AdvanceSpyPlaneFlightStep(game, flight, inclusionGenerosity, addNewOrder, true);
 
-	if (flight.Progress.DistanceCovered < flight.Progress.Path.TotalLength) then
+	if (not isDestroyed and flight.Progress.DistanceCovered < flight.Progress.Path.TotalLength) then
 		local priv = Mod.PrivateGameData --[[@as SpyPlanePrivateGameData]];
 		local activeFlights = priv.ActiveSpyPlaneFlights or {};
 		table.insert(activeFlights, flight);
@@ -172,29 +278,44 @@ function SpyPlaneApplication.FlySpyPlaneCircle(game, addNewOrder, playerID, cent
 	radius = math.max(1, math.min(radius, maxRadius));
 
 	local centerTd = game.Map.Territories[centerTerritoryID];
-	local event = WL.GameOrderEvent.Create(playerID, message, {}, {});
-	event.JumpToActionSpotOpt = WL.RectangleVM.Create(centerTd.MiddlePointX - radius, centerTd.MiddlePointY - radius, centerTd.MiddlePointX + radius, centerTd.MiddlePointY + radius);
-
-	--in Steps, the first step's own event (via AdvanceSpyPlaneFlightStep) already labels the plane's starting
-	--position via its isFirstStep annotation, so a separate "Spy Plane Circle" annotation here would be redundant
 	local isSteps = Mod.Settings.SpyPlaneFlightStyleSteps;
-	if (not isSteps) then
-		event.TerritoryAnnotationsOpt = {
-			[centerTerritoryID] = WL.TerritoryAnnotation.Create("Spy Plane Circle", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Charcoal)),
-		};
-	end
 
 	--always starts at the top of the loop (angle -pi/2, since map Y increases downward)
 	local path = Flight.NewLoopPath(centerTd.MiddlePointX, centerTd.MiddlePointY, radius, -math.pi / 2, direction);
 
 	if (Mod.Settings.SpyPlaneFlightStyleInstant) then
-		local coveredTerritories = Flight.GetTerritoriesAlongPath(game, path, inclusionGenerosity);
-		event.FogModsOpt = { GrantSpyPlaneVisionForTurn(coveredTerritories, playerID) };
-		addNewOrder(event);
+		local pathPoints = Flight.PointsBetween(path, 0, path.TotalLength);
+		local hitPointIndex, hitShot = FindSpyPlaneFlakGunHit(game, pathPoints, inclusionGenerosity);
+		local isDestroyed = hitShot ~= nil;
+		if (isDestroyed) then
+			---@cast hitPointIndex integer
+			pathPoints = TruncatePointsAtHit(pathPoints, hitPointIndex);
+		end
+
+		local coveredTerritories = Flight.GetTerritoriesNearPoints(game, pathPoints, inclusionGenerosity);
+
+		local annotations;
+		if (isDestroyed) then
+			local lastPoint = pathPoints[#pathPoints];
+			local destroyedTerritoryID = Flight.FindNearestTerritory(game, lastPoint.X, lastPoint.Y);
+			annotations = {
+				[destroyedTerritoryID] = WL.TerritoryAnnotation.Create("Spy Plane Destroyed", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Cordovan)),
+			};
+		else
+			annotations = {
+				[centerTerritoryID] = WL.TerritoryAnnotation.Create("Spy Plane Circle", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Charcoal)),
+			};
+		end
+
+		local extraViewerPlayerID = nil;
+		if (isDestroyed) then
+			---@cast hitShot PendingFlakGunShot
+			extraViewerPlayerID = hitShot.ShooterPlayerID;
+		end
+
+		local revealMessage = isDestroyed and "Spy Plane Destroyed" or message;
+		RevealSpyPlaneMovement(playerID, extraViewerPlayerID, revealMessage, pathPoints, annotations, coveredTerritories, addNewOrder);
 	elseif (isSteps) then
-		--the loop has no separate "end" territory to label each step - re-label the center it's circling instead.
-		--this event (JumpToActionSpotOpt/TerritoryAnnotationsOpt) isn't added here - it would only duplicate the
-		--play-card order's own message and the first step's own "Spy Plane continues its flight" event
 		StartSpyPlaneStepsFlight(game, path, playerID, centerTerritoryID, inclusionGenerosity, addNewOrder);
 	end
 end
@@ -219,32 +340,43 @@ function SpyPlaneApplication.FlySpyPlanePath(game, addNewOrder, playerID, territ
 
 	local startTerritoryID = territoryIDs[1];
 	local endTerritoryID = territoryIDs[#territoryIDs];
-	local startTd = game.Map.Territories[startTerritoryID];
-	local endTd = game.Map.Territories[endTerritoryID];
-	local event = WL.GameOrderEvent.Create(playerID, message, {}, {});
-	event.JumpToActionSpotOpt = WL.RectangleVM.Create(startTd.MiddlePointX, startTd.MiddlePointY, endTd.MiddlePointX, endTd.MiddlePointY);
-
-	--in Steps (Distance-based or Segment-based), the first step's own event (via AdvanceSpyPlaneFlightStep)
-	--already labels the plane's starting position via its isFirstStep annotation, so a separate
-	--"Spy Plane Start" annotation here would be redundant
 	local isSteps = Mod.Settings.SpyPlaneFlightStyleSteps;
-	local annotations = {
-		[endTerritoryID] = WL.TerritoryAnnotation.Create("Spy Plane End", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Charcoal)),
-	};
-	if (not isSteps) then
-		annotations[startTerritoryID] = WL.TerritoryAnnotation.Create("Spy Plane Start", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Charcoal));
-	end
-	event.TerritoryAnnotationsOpt = annotations;
-
 	local path = Flight.Clamp(Flight.NewPolylinePath(waypoints), maxFlightDistance);
 
 	if (Mod.Settings.SpyPlaneFlightStyleInstant) then
-		local coveredTerritories = Flight.GetTerritoriesAlongPath(game, path, inclusionGenerosity);
-		event.FogModsOpt = { GrantSpyPlaneVisionForTurn(coveredTerritories, playerID) };
-		addNewOrder(event);
+		local pathPoints = Flight.PointsBetween(path, 0, path.TotalLength);
+		local hitPointIndex, hitShot = FindSpyPlaneFlakGunHit(game, pathPoints, inclusionGenerosity);
+		local isDestroyed = hitShot ~= nil;
+		if (isDestroyed) then
+			---@cast hitPointIndex integer
+			pathPoints = TruncatePointsAtHit(pathPoints, hitPointIndex);
+		end
+
+		local coveredTerritories = Flight.GetTerritoriesNearPoints(game, pathPoints, inclusionGenerosity);
+
+		local annotations;
+		if (isDestroyed) then
+			local lastPoint = pathPoints[#pathPoints];
+			local destroyedTerritoryID = Flight.FindNearestTerritory(game, lastPoint.X, lastPoint.Y);
+			annotations = {
+				[destroyedTerritoryID] = WL.TerritoryAnnotation.Create("Spy Plane Destroyed", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Cordovan)),
+			};
+		else
+			annotations = {
+				[startTerritoryID] = WL.TerritoryAnnotation.Create("Spy Plane Start", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Charcoal)),
+				[endTerritoryID] = WL.TerritoryAnnotation.Create("Spy Plane End", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Charcoal)),
+			};
+		end
+
+		local extraViewerPlayerID = nil;
+		if (isDestroyed) then
+			---@cast hitShot PendingFlakGunShot
+			extraViewerPlayerID = hitShot.ShooterPlayerID;
+		end
+
+		local revealMessage = isDestroyed and "Spy Plane Destroyed" or message;
+		RevealSpyPlaneMovement(playerID, extraViewerPlayerID, revealMessage, pathPoints, annotations, coveredTerritories, addNewOrder);
 	elseif (isSteps) then
-		--this event (JumpToActionSpotOpt/TerritoryAnnotationsOpt) isn't added here - it would only duplicate the
-		--play-card order's own message and the first step's own "Spy Plane continues its flight" event
 		StartSpyPlaneStepsFlight(game, path, playerID, endTerritoryID, inclusionGenerosity, addNewOrder);
 	end
 end
@@ -263,9 +395,9 @@ function SpyPlaneApplication.AdvanceActiveSpyPlaneFlights(game, addNewOrder)
 		--AdvanceSpyPlaneFlightStep (via GrantSpyPlaneVisionForTurn) does its own read-modify-write of
 		--Mod.PrivateGameData for PendingSpyPlaneVisionFogModIDs, so we must not hold a snapshot of it across this
 		--loop - re-read fresh below instead of writing back a copy taken before the loop ran
-		AdvanceSpyPlaneFlightStep(game, flight, inclusionGenerosity, addNewOrder);
+		local isDestroyed = AdvanceSpyPlaneFlightStep(game, flight, inclusionGenerosity, addNewOrder);
 
-		if (flight.Progress.DistanceCovered < flight.Progress.Path.TotalLength) then
+		if (not isDestroyed and flight.Progress.DistanceCovered < flight.Progress.Path.TotalLength) then
 			table.insert(remainingFlights, flight);
 		end
 	end
@@ -273,6 +405,42 @@ function SpyPlaneApplication.AdvanceActiveSpyPlaneFlights(game, addNewOrder)
 	local priv = Mod.PrivateGameData --[[@as SpyPlanePrivateGameData]];
 	priv.ActiveSpyPlaneFlights = (#remainingFlights > 0) and remainingFlights or nil;
 	Mod.PrivateGameData = priv;
+end
+
+---Resets the deferred trigger for AdvanceActiveSpyPlaneFlights, due no earlier than the Spying Cards phase.
+function SpyPlaneApplication.ResetAdvanceActiveFlightsDeferredAction()
+	local priv = Mod.PrivateGameData --[[@as SpyPlanePrivateGameData]];
+	priv.AdvanceActiveFlightsDeferredAction = NewPhaseDeferredAction(WL.TurnPhase.SpyingCards);
+	Mod.PrivateGameData = priv;
+end
+
+---Call from Server_AdvanceTurn_Order for every order. Runs AdvanceActiveSpyPlaneFlights once order's phase
+---reaches or passes the deferred trigger's target phase.
+---@param game GameServerHook
+---@param order GameOrder
+---@param addNewOrder fun(order: GameOrder)
+function SpyPlaneApplication.RunDeferredAdvanceSpyPlaneFlightsIfDue(game, order, addNewOrder)
+	local priv = Mod.PrivateGameData --[[@as SpyPlanePrivateGameData]];
+	local deferredAction = priv.AdvanceActiveFlightsDeferredAction;
+	if (deferredAction == nil or not ShouldRunPhaseDeferredActionNow(deferredAction, order)) then return; end
+
+	priv.AdvanceActiveFlightsDeferredAction = deferredAction;
+	Mod.PrivateGameData = priv;
+	SpyPlaneApplication.AdvanceActiveSpyPlaneFlights(game, addNewOrder);
+end
+
+---Call from Server_AdvanceTurn_End. Fallback for when no order this turn ever reached the deferred trigger's
+---target phase.
+---@param game GameServerHook
+---@param addNewOrder fun(order: GameOrder)
+function SpyPlaneApplication.RunDeferredAdvanceSpyPlaneFlightsAtEndOfTurnIfDue(game, addNewOrder)
+	local priv = Mod.PrivateGameData --[[@as SpyPlanePrivateGameData]];
+	local deferredAction = priv.AdvanceActiveFlightsDeferredAction;
+	if (deferredAction == nil or not ShouldRunPhaseDeferredActionAtEndOfTurn(deferredAction)) then return; end
+
+	priv.AdvanceActiveFlightsDeferredAction = deferredAction;
+	Mod.PrivateGameData = priv;
+	SpyPlaneApplication.AdvanceActiveSpyPlaneFlights(game, addNewOrder);
 end
 
 ---Removes any Spy Plane vision FogMods granted last turn, so each turn's vision (whether from Instant or a single

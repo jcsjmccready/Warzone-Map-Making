@@ -1,4 +1,5 @@
 require("Utilities");
+require("IO.Reader");
 
 require("Visuals.Visuals");
 require("Visuals.Group");
@@ -13,8 +14,6 @@ local PLANE_VISUAL_MIN_DURATION_MS = 1500;
 local PLANE_VISUAL_MAX_DURATION_MS = 10000;
 local PLANE_VISUAL_COLOR = "#222222";
 local PLANE_VISUAL_OUTLINE_PADDING = 2;
-local PLANE_VISUAL_LOOP_SEGMENTS = 16;
-local SPY_PLANE_STEP_POINTS_MATCH_EPSILON = 0.01;
 
 ---Perceived brightness (0-255) of a "#RRGGBB" hex color, via the standard luminance weighting.
 ---@param hexColor string
@@ -146,35 +145,11 @@ function GetSpyPlaneAnimationDurationMs(pathLength)
     return math.min(PLANE_VISUAL_MAX_DURATION_MS, math.max(PLANE_VISUAL_MIN_DURATION_MS, durationMs));
 end
 
----Finds this turn's recorded sampled points (SpyPlanePlayerGameData.CurrentTurnFlightStepPoints) for the step
----whose two endpoints match spot's corners, if any. Falls back harmlessly to nil when this player's own flight
----data doesn't have a matching entry - e.g. viewing another player's event, or scrolling back through an earlier
----turn's history after this turn's data has moved on - in which case the caller draws a straight chord instead.
----@param spot RectangleVM
----@return FlightPoint[]?
-function FindSpyPlaneMatchingStepPoints(spot)
-    local stepPointsList = Mod.PlayerGameData.CurrentTurnFlightStepPoints;
-    if (stepPointsList == nil) then return nil; end
-
-    for _, points in ipairs(stepPointsList) do
-        local first = points[1];
-        local last = points[#points];
-        if (math.abs(first.X - spot.Left) < SPY_PLANE_STEP_POINTS_MATCH_EPSILON
-            and math.abs(first.Y - spot.Top) < SPY_PLANE_STEP_POINTS_MATCH_EPSILON
-            and math.abs(last.X - spot.Right) < SPY_PLANE_STEP_POINTS_MATCH_EPSILON
-            and math.abs(last.Y - spot.Bottom) < SPY_PLANE_STEP_POINTS_MATCH_EPSILON) then
-            return points;
-        end
-    end
-    return nil;
-end
-
 ---Animates the plane flying through an ordered list of real-world points (at least 2), reorienting at each
----segment so it noses along whatever curve the points trace - used both for a straight Instant Line/Path flight's
----two endpoints and for a Steps flight's real per-step sampled points (see FindSpyPlaneMatchingStepPoints), which
----may bend partway through a single step's animation (e.g. a Circle step's points sample its true arc). The shape
----is rebuilt and rotated fresh for every frame - unlike a single straight segment, the heading isn't constant
----across the whole animation.
+---segment so it noses along whatever curve the points trace - the exact points of whatever flight this is (a
+---straight Line/Path leg, a Circle's sampled arc, or either truncated at a Flak Gun hit), decoded straight from
+---the order's own Payload by Client_Visual. The shape is rebuilt and rotated fresh for every frame - unlike a
+---single straight segment, the heading isn't constant across the whole animation.
 ---@param visual Visual
 ---@param points FlightPoint[] # At least 2, in travel order
 ---@param bodyColor string? # "#RRGGBB"
@@ -206,57 +181,24 @@ function AnimateSpyPlaneAlongPoints(visual, points, bodyColor)
     ApplySpyPlaneVisual(visual, CreateSpyPlaneVisualShape(bodyColor), anchorX, anchorY, frames, durationMs);
 end
 
----Animates the plane flying a full loop - used for an Instant Circle flight, whose single event only carries the
----loop's bounding square (JumpToActionSpotOpt was built as center +/- radius on both axes, from which the
----center and radius can be recovered, but not the direction, which isn't carried by the event at all - always
----animated clockwise starting at the top, matching Application.lua's starting angle). Sampled into
----PLANE_VISUAL_LOOP_SEGMENTS straight sub-segments and handed to AnimateSpyPlaneAlongPoints, so the plane
----reorients around the loop instead of holding a single fixed heading.
----@param visual Visual
----@param spot RectangleVM
----@param bodyColor string? # "#RRGGBB"
-function AnimateSpyPlaneLoopFlight(visual, spot, bodyColor)
-    local centerX = (spot.Left + spot.Right) / 2;
-    local centerY = (spot.Top + spot.Bottom) / 2;
-    local radius = (spot.Right - spot.Left) / 2;
-
-    local points = {};
-    for i = 0, PLANE_VISUAL_LOOP_SEGMENTS do
-        local angle = -math.pi / 2 + (i / PLANE_VISUAL_LOOP_SEGMENTS) * 2 * math.pi;
-        table.insert(points, { X = centerX + math.cos(angle) * radius, Y = centerY + math.sin(angle) * radius });
-    end
-
-    AnimateSpyPlaneAlongPoints(visual, points, bodyColor);
-end
-
----Client_Visual hook
+---Client_Visual hook. Spy Plane's flight-movement orders are GameOrderCustom, carrying the exact points flown
+---(straight, curved, or truncated at a Flak Gun hit) in Payload - identified by Message, same as any other
+---mod's orders are told apart, since GameOrderCustom carries no other marker of which mod/action built it.
 ---@param game GameClientHook
----@param order GameOrder # Currently only GameOrderEvent's are passed, but that might change
+---@param order GameOrder
 ---@param visual Visual
 function Client_Visual(game, order, visual)
-    if (order.proxyType ~= 'GameOrderEvent') then return; end
-    ---@cast order GameOrderEvent
+    if (order.proxyType ~= 'GameOrderCustom') then return; end
+    ---@cast order GameOrderCustom
 
-    local spot = order.JumpToActionSpotOpt;
-    if (spot == nil) then return; end
+    local isSpyPlaneMovement = order.Message == "Spy Plane continues its flight"
+        or order.Message == "Spy Plane Destroyed"
+        or startsWith(order.Message, "Flies a Spy Plane");
+    if (not isSpyPlaneMovement) then return; end
 
-    local isInstant = Mod.Settings.SpyPlaneFlightStyleInstant == true;
-
-    --the main "Flies a Spy Plane..." event only matches what's revealed this turn on an Instant flight (on Steps
-    --it's covered by the first step's own "continues its flight" event instead) - and for Circle specifically,
-    --that main event's JumpToActionSpotOpt is the loop's bounding square, not a single segment, so it needs the
-    --full-loop animation instead of the point-to-point one
-    local isStepSegment = order.Message == "Spy Plane continues its flight";
-    local isInstantCircleFlight = isInstant and startsWith(order.Message, "Flies a Spy Plane in a circle around");
-    local isInstantStraightFlight = isInstant and not isInstantCircleFlight and startsWith(order.Message, "Flies a Spy Plane");
+    local points = IO.Reader.Read(order.Payload, "table");
+    if (points == nil) then return; end
 
     local bodyColor = GetSpyPlanePlayerColor(game, order.PlayerID);
-    if (isStepSegment) then
-        local points = FindSpyPlaneMatchingStepPoints(spot) or { { X = spot.Left, Y = spot.Top }, { X = spot.Right, Y = spot.Bottom } };
-        AnimateSpyPlaneAlongPoints(visual, points, bodyColor);
-    elseif (isInstantStraightFlight) then
-        AnimateSpyPlaneAlongPoints(visual, { { X = spot.Left, Y = spot.Top }, { X = spot.Right, Y = spot.Bottom } }, bodyColor);
-    elseif (isInstantCircleFlight) then
-        AnimateSpyPlaneLoopFlight(visual, spot, bodyColor);
-    end
+    AnimateSpyPlaneAlongPoints(visual, points, bodyColor);
 end

@@ -1,7 +1,10 @@
 require("Utilities");
 require("Interface");
+require("IO.ModAuth");
 
 FlakGunApplication = {};
+
+local SPY_PLANE_MOD_KEY = "SpyPlane_Mgreedy"; -- IO.ModAuth.LOCAL_MOD_KEY from Spy Plane's own IO/ModAuth.lua
 
 ---@class ActiveFlakGun # A Flak Gun barrage active for the remainder of the current turn
 ---@field TerritoryId TerritoryID # The territory the Flak Gun was fired at
@@ -15,6 +18,42 @@ FlakGunApplication = {};
 ---@class FlakGunPrivateGameData
 ---@field ActiveFlakGuns ActiveFlakGun[] # Reset to empty at the start of every turn (Server_AdvanceTurn_Start)
 ---@field PendingFlakGunStreaks FlakGunPendingStreak[] | nil # Cleared once every streak has handed out its last temporary card
+---@field PreFiredFlakGunCardInstanceIDs table<CardInstanceID, boolean> # Reset to empty at the start of every turn. Tracks ShootFlakGun_ orders already fired by the Server_AdvanceTurn_Start lookahead, so Server_AdvanceTurn_Order knows to skip them instead of firing twice
+
+---Looks ahead at every order already committed for this turn (before any phase has run) and fires any queued
+---Flak Gun shot immediately. Skips the real order later (see FlakGunApplication.WasFlakGunShotPreFired) so it isn't fired twice.
+---Done to manage cross-mod ordering complexities
+---@param game GameServerHook
+---@param addNewOrder fun(order: GameOrder)
+function FlakGunApplication.PreFireQueuedFlakGunShots(game, addNewOrder)
+	local priv = Mod.PrivateGameData --[[@as FlakGunPrivateGameData]];
+	local preFiredIDs = priv.PreFiredFlakGunCardInstanceIDs or {};
+
+	for _, playerOrders in pairs(game.ServerGame.ActiveTurnOrders) do
+		for _, order in ipairs(playerOrders) do
+			if (order.proxyType == 'GameOrderPlayCardCustom') then
+				---@cast order GameOrderPlayCardCustom
+				if (startsWith(order.ModData, "ShootFlakGun_")) then
+					local targetTerritoryID = tonumber(string.sub(order.ModData, string.len("ShootFlakGun_") + 1)) or 0;
+					local isOriginalCard = order.CustomCardID == Mod.Settings.FlakGunCardID;
+					FlakGunApplication.FireFlakGun(game, addNewOrder, order.PlayerID, targetTerritoryID, order.Description, isOriginalCard);
+					preFiredIDs[order.CardInstanceID] = true;
+				end
+			end
+		end
+	end
+
+	priv.PreFiredFlakGunCardInstanceIDs = preFiredIDs;
+	Mod.PrivateGameData = priv;
+end
+
+---True if cardInstanceID's Flak Gun shot was already fired by PreFireQueuedFlakGunShots this turn.
+---@param cardInstanceID CardInstanceID
+---@return boolean
+function FlakGunApplication.WasFlakGunShotPreFired(cardInstanceID)
+	local preFiredIDs = (Mod.PrivateGameData --[[@as FlakGunPrivateGameData]]).PreFiredFlakGunCardInstanceIDs or {};
+	return preFiredIDs[cardInstanceID] or false;
+end
 
 ---Registers a newly fired Flak Gun for the remainder of this turn, and starts a temporary-card streak if this
 ---was the original card (not a temporary copy, not an Api call) and multiple rounds are configured.
@@ -64,6 +103,15 @@ function FlakGunApplication.FireFlakGun(game, addNewOrder, playerID, targetTerri
 	event.TerritoryAnnotationsOpt = annotations;
 
 	addNewOrder(event);
+
+	if (Mod.Settings.FlakGunSpyPlaneInteractionEnabled) then
+		IO.ModAuth.Send(SPY_PLANE_MOD_KEY, playerID, {
+			Action = "ShootAtSpyPlane",
+			TerritoryID = targetTerritoryID,
+			AreaOfEffect = Mod.Settings.FlakGunAreaOfEffect or 0,
+			CheckEntireFlightPath = Mod.Settings.FlakGunDestroyPlaneOnFlightPath or false,
+		}, addNewOrder);
+	end
 end
 
 ---Counts how many active Flak Guns (excluding friendly ones, unless friendly fire is enabled) cover territoryID.

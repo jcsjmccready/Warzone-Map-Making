@@ -59,10 +59,10 @@ function Client_SaveConfigureUI(alert, addCard)
         Mod.Settings.FlakGunDestinationCancelsAirlift = flakGunDestinationCancelsAirlift.GetIsChecked();
         Mod.Settings.FlakGunDestinationDamagesArmies = flakGunDestinationDamagesArmies.GetIsChecked();
     else
-        Mod.Settings.FlakGunSourceCancelsAirlift = nil;
-        Mod.Settings.FlakGunSourceDamagesArmies = nil;
-        Mod.Settings.FlakGunDestinationCancelsAirlift = nil;
-        Mod.Settings.FlakGunDestinationDamagesArmies = nil;
+        Mod.Settings.FlakGunSourceCancelsAirlift = false;
+        Mod.Settings.FlakGunSourceDamagesArmies = false;
+        Mod.Settings.FlakGunDestinationCancelsAirlift = false;
+        Mod.Settings.FlakGunDestinationDamagesArmies = false;
     end
 
     if (Mod.Settings.FlakGunSourceDamagesArmies) then
@@ -97,6 +97,16 @@ function Client_SaveConfigureUI(alert, addCard)
     else
         Mod.Settings.FlakGunDestinationDamagePercent = nil;
         Mod.Settings.FlakGunDestinationMinDamage = nil;
+    end
+
+    Mod.Settings.FlakGunSpyPlaneInteractionEnabled = flakGunSpyPlaneInteractionEnabled.GetIsChecked();
+
+    if (Mod.Settings.FlakGunSpyPlaneInteractionEnabled) then
+        Mod.Settings.FlakGunDestroyPlaneOnCurrentLocation = flakGunDestroyPlaneOnCurrentLocation.GetIsChecked();
+        Mod.Settings.FlakGunDestroyPlaneOnFlightPath = flakGunDestroyPlaneOnFlightPath.GetIsChecked();
+    else
+        Mod.Settings.FlakGunDestroyPlaneOnCurrentLocation = false;
+        Mod.Settings.FlakGunDestroyPlaneOnFlightPath = false;
     end
 
     local flakGunEffects = {

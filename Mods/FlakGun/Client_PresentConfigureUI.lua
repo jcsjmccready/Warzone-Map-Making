@@ -73,14 +73,62 @@ function Create_FlakGunCard_SubOptions_UI(rootParent)
 
     UI.CreateLabel(flakGunCardVHeading).SetText('Damage Types:').SetColor(SUBHEADING_COLOUR);
 
-    -- always on - locked rather than offered as a real choice, so it can never be unchecked
     flakGunAirliftInteractionEnabled = UI.CreateCheckBox(flakGunCardVHeading)
         .SetText('Enable Airlift Interaction')
-        .SetIsChecked(true)
-        .SetInteractable(false);
+        .SetIsChecked(Mod.Settings.FlakGunAirliftInteractionEnabled ~= false);
 
     local airliftInteractionOptionsParent = UI.CreateVerticalLayoutGroup(flakGunCardVHeading);
-    Create_FlakGunAirliftInteraction_SubOptions_UI(airliftInteractionOptionsParent);
+
+    flakGunAirliftInteractionEnabled.SetOnValueChanged(function()
+        if (flakGunAirliftInteractionEnabled.GetIsChecked()) then
+            Create_FlakGunAirliftInteraction_SubOptions_UI(airliftInteractionOptionsParent);
+        else
+            UI.Destroy(flakGunAirliftInteractionVHeading);
+        end
+    end);
+
+    if (flakGunAirliftInteractionEnabled.GetIsChecked()) then -- one time check for loading up from settings
+        Create_FlakGunAirliftInteraction_SubOptions_UI(airliftInteractionOptionsParent);
+    end
+
+    flakGunSpyPlaneInteractionEnabled = UI.CreateCheckBox(flakGunCardVHeading)
+        .SetText('Enable Spy Plane Interaction')
+        .SetIsChecked(Mod.Settings.FlakGunSpyPlaneInteractionEnabled or false);
+
+    local spyPlaneInteractionOptionsParent = UI.CreateVerticalLayoutGroup(flakGunCardVHeading);
+
+    flakGunSpyPlaneInteractionEnabled.SetOnValueChanged(function()
+        if (flakGunSpyPlaneInteractionEnabled.GetIsChecked()) then
+            Create_FlakGunSpyPlaneInteraction_SubOptions_UI(spyPlaneInteractionOptionsParent);
+        else
+            UI.Destroy(flakGunSpyPlaneInteractionVHeading);
+        end
+    end);
+
+    if (flakGunSpyPlaneInteractionEnabled.GetIsChecked()) then -- one time check for loading up from settings
+        Create_FlakGunSpyPlaneInteraction_SubOptions_UI(spyPlaneInteractionOptionsParent);
+    end
+end
+
+---@param rootParent RootParent
+function Create_FlakGunSpyPlaneInteraction_SubOptions_UI(rootParent)
+    flakGunSpyPlaneInteractionVHeading = UI.CreateVerticalLayoutGroup(rootParent);
+
+    local destroyPlaneActionGroup = UI.CreateRadioButtonGroup(flakGunSpyPlaneInteractionVHeading);
+
+    flakGunDestroyPlaneOnCurrentLocation = UI.CreateRadioButton(flakGunSpyPlaneInteractionVHeading)
+        .SetGroup(destroyPlaneActionGroup)
+        .SetText('Destroy plane if hits current location')
+        .SetIsChecked(not Mod.Settings.FlakGunDestroyPlaneOnFlightPath);
+    
+    UI.CreateLabel(flakGunSpyPlaneInteractionVHeading)
+    .SetText('You have to lead the target*')
+        .SetColor(BUTTON_COLOURS.DarkGray);
+
+    flakGunDestroyPlaneOnFlightPath = UI.CreateRadioButton(flakGunSpyPlaneInteractionVHeading)
+        .SetGroup(destroyPlaneActionGroup)
+        .SetText('Destroy plane if hits flight path')
+        .SetIsChecked(Mod.Settings.FlakGunDestroyPlaneOnFlightPath or false);
 end
 
 ---Builds the Airlift Source and Airlift Destination headers shown once Enable Airlift Interaction is checked.
