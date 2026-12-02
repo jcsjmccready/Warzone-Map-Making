@@ -24,6 +24,7 @@ function Client_PresentSettingsUI(rootParent)
 
     UI.CreateEmpty(spyPlaneCardVGroup).SetPreferredHeight(10);
     UI.CreateLabel(spyPlaneCardVGroup).SetText("Mod Behaviour:").SetColor(SUBHEADING_COLOUR);
+    UI.CreateLabel(spyPlaneCardVGroup).SetText("Spy Plane Shadow Chance: " .. math.floor((Mod.Settings.SpyPlaneShadowChance or 0.5) * 100) .. "%");
     UI.CreateLabel(spyPlaneCardVGroup).SetText("Inclusion Generosity: " .. Mod.Settings.SpyPlaneInclusionGenerosity);
     UI.CreateLabel(spyPlaneCardVGroup).SetText("Maximum Flight Distance: " .. Mod.Settings.SpyPlaneMaxFlightDistance);
     if (Mod.Settings.SpyPlaneEnableLineFlight ~= false) then

@@ -12,6 +12,7 @@ function Server_AdvanceTurn_Start(game, addNewOrder)
 
 	SpyPlaneApplication.ResetPendingFlakGunShots();
 	SpyPlaneApplication.RemoveExpiredSpyPlaneVisionFogMods(addNewOrder);
+	SpyPlaneApplication.RemoveExpiredSpyPlaneShadows(game, addNewOrder);
 	SpyPlaneApplication.ResetAdvanceActiveFlightsDeferredAction();
 end
 

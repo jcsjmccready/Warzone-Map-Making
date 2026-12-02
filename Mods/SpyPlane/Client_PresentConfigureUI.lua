@@ -51,6 +51,29 @@ function Create_SpyPlaneCard_SubOptions_UI(rootParent)
 
     UI.CreateLabel(spyPlaneCardVHeading).SetText('Mod Behaviour:').SetColor(SUBHEADING_COLOUR);
 
+    local horz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
+    UI.CreateLabel(horz).SetText('Spy plane shadow chance per territory').SetPreferredWidth(290);
+    spyPlaneShadowChance = UI.CreateNumberInputField(horz)
+        .SetWholeNumbers(false)
+        .SetSliderMinValue(0)
+        .SetSliderMaxValue(1)
+        .SetValue(Mod.Settings.SpyPlaneShadowChance or 0.5);
+
+    local horz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
+    UI.CreateLabel(horz).SetText('Inclusion generosity').SetPreferredWidth(290);
+    spyPlaneInclusionGenerosity = UI.CreateNumberInputField(horz)
+        .SetSliderMinValue(25)
+        .SetSliderMaxValue(300)
+        .SetValue(Mod.Settings.SpyPlaneInclusionGenerosity or 50);
+    UI.CreateLabel(spyPlaneCardVHeading).SetText('Territories are included based on the distance from their centerpoint to the path of the plane. Experiment with how this number feels for your chosen map.').SetColor(BUTTON_COLOURS.DarkGray);
+
+    local horz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
+    UI.CreateLabel(horz).SetText('Maximum flight distance').SetPreferredWidth(290);
+    spyPlaneMaxFlightDistance = UI.CreateNumberInputField(horz)
+        .SetSliderMinValue(200)
+        .SetSliderMaxValue(2000)
+        .SetValue(Mod.Settings.SpyPlaneMaxFlightDistance or 300);
+
     local lineFlightHorz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
     UI.CreateImage(lineFlightHorz)
         .SetSprite('Line.png')
@@ -91,24 +114,10 @@ function Create_SpyPlaneCard_SubOptions_UI(rootParent)
     -- spyPlaneEnablePathFlight = UI.CreateCheckBox(spyPlaneCardVHeading)
     --     .SetText('Enable Path flight')
     --     .SetIsChecked(Mod.Settings.SpyPlaneEnablePathFlight or false);
- 
+
     -- UI.CreateLabel(spyPlaneCardVHeading)
     --     .SetText('Flies directly between multiple territories (A-B-C...)')
     --     .SetColor(BUTTON_COLOURS.DarkGray);
-    local horz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
-    UI.CreateLabel(horz).SetText('Inclusion generosity').SetPreferredWidth(290);
-    spyPlaneInclusionGenerosity = UI.CreateNumberInputField(horz)
-        .SetSliderMinValue(25)
-        .SetSliderMaxValue(300)
-        .SetValue(Mod.Settings.SpyPlaneInclusionGenerosity or 50);
-    UI.CreateLabel(spyPlaneCardVHeading).SetText('Territories are included based on the distance from their centerpoint to the path of the plane. Experiment with how this number feels for your chosen map.').SetColor(BUTTON_COLOURS.DarkGray);
-
-    local horz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
-    UI.CreateLabel(horz).SetText('Maximum flight distance').SetPreferredWidth(290);
-    spyPlaneMaxFlightDistance = UI.CreateNumberInputField(horz)
-        .SetSliderMinValue(200)
-        .SetSliderMaxValue(2000)
-        .SetValue(Mod.Settings.SpyPlaneMaxFlightDistance or 300);
 
     local flightStyleHeading = UI.CreateVerticalLayoutGroup(spyPlaneCardVHeading);
     UI.CreateLabel(flightStyleHeading)

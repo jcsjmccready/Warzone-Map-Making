@@ -35,11 +35,16 @@ function Client_SaveConfigureUI(alert, addCard)
         return;
     end
 
+    Mod.Settings.SpyPlaneShadowChance = spyPlaneShadowChance.GetValue();
     Mod.Settings.SpyPlaneInclusionGenerosity = spyPlaneInclusionGenerosity.GetValue();
     Mod.Settings.SpyPlaneMaxFlightDistance = spyPlaneMaxFlightDistance.GetValue();
     Mod.Settings.SpyPlaneFlightStyleInstant = spyPlaneFlightStyleInstant.GetIsChecked();
     Mod.Settings.SpyPlaneFlightStyleSteps = spyPlaneFlightStyleSteps.GetIsChecked();
 
+    if (Mod.Settings.SpyPlaneShadowChance < 0 or Mod.Settings.SpyPlaneShadowChance > 1) then
+        alert("Spy Plane Shadow chance must be between 0 and 1");
+        return;
+    end
     if (Mod.Settings.SpyPlaneInclusionGenerosity < 25) then
         alert("Spy Plane inclusion generosity cannot be less than 25");
         return;

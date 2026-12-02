@@ -26,8 +26,7 @@ local SPY_PLANE_MOD_KEY = "SpyPlane_Mgreedy"; -- IO.ModAuth.LOCAL_MOD_KEY from S
 ---@param game GameServerHook
 ---@param addNewOrder fun(order: GameOrder)
 function FlakGunApplication.PreFireQueuedFlakGunShots(game, addNewOrder)
-	local priv = Mod.PrivateGameData --[[@as FlakGunPrivateGameData]];
-	local preFiredIDs = priv.PreFiredFlakGunCardInstanceIDs or {};
+	local preFiredIDs = (Mod.PrivateGameData --[[@as FlakGunPrivateGameData]]).PreFiredFlakGunCardInstanceIDs or {};
 
 	for _, playerOrders in pairs(game.ServerGame.ActiveTurnOrders) do
 		for _, order in ipairs(playerOrders) do
@@ -43,6 +42,10 @@ function FlakGunApplication.PreFireQueuedFlakGunShots(game, addNewOrder)
 		end
 	end
 
+	-- re-read Mod.PrivateGameData fresh here rather than reusing a snapshot taken before the loop - each
+	-- FireFlakGun call above does its own read-mutate-write (ActiveFlakGuns, PendingFlakGunStreaks), and writing
+	-- back a stale snapshot now would wipe those out
+	local priv = Mod.PrivateGameData --[[@as FlakGunPrivateGameData]];
 	priv.PreFiredFlakGunCardInstanceIDs = preFiredIDs;
 	Mod.PrivateGameData = priv;
 end

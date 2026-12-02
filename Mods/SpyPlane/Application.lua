@@ -8,6 +8,8 @@ require("Flight.Territory");
 
 SpyPlaneApplication = {};
 
+local SPY_PLANE_SHADOW_STRUCTURE_NAME = "Spy Plane Shadow";
+
 ---@class SpyPlaneActiveFlight # A Distance-based Steps Spy Plane flight still in progress, carried over between turns
 ---@field Progress FlightProgress # Mutated turn over turn by Flight.Advance
 ---@field PlayerID PlayerID # The player who played the Spy Plane card
@@ -24,6 +26,7 @@ SpyPlaneApplication = {};
 ---@field PendingSpyPlaneVisionFogModIDs GUID[] | nil # FogMod IDs granted last turn, cleared once RemoveExpiredSpyPlaneVisionFogMods removes them
 ---@field PendingFlakGunShotsThisTurn PendingFlakGunShot[] | nil # Reset to empty at the start of every turn
 ---@field AdvanceActiveFlightsDeferredAction PhaseDeferredAction | nil # Set fresh every turn in Server_AdvanceTurn_Start; AdvanceActiveSpyPlaneFlights runs once it's due
+---@field PendingSpyPlaneShadowTerritoryIDs TerritoryID[] | nil # Territories a Spy Plane Shadow structure was placed on last turn, cleared once RemoveExpiredSpyPlaneShadows removes them
 
 ---Clears every pending Flak Gun shot from last turn. Must run before any flight is advanced or started this turn.
 function SpyPlaneApplication.ResetPendingFlakGunShots()
@@ -112,6 +115,46 @@ local function GrantSpyPlaneVisionForTurn(coveredTerritories, playerID)
 	return fogMod;
 end
 
+---Places a "Spy Plane Shadow" structure on every one of coveredTerritories not controlled by flightPlayerID or an
+---ally of theirs (so an opponent's or Neutral territory) - skipping any that already have one this turn, so
+---several flights (or several steps of the same flight) crossing the same territory never show more than one
+---shadow. Each eligible territory independently has a SpyPlaneShadowChance chance of actually getting one. Tracks
+---every territory it actually places on so RemoveExpiredSpyPlaneShadows can clear them cheaply at the start of
+---the next turn, without scanning the whole map.
+---@param game GameServerHook
+---@param addNewOrder fun(order: GameOrder)
+---@param flightPlayerID PlayerID
+---@param coveredTerritories TerritoryID[]
+local function PlaceSpyPlaneShadows(game, addNewOrder, flightPlayerID, coveredTerritories)
+	local structureID = WL.StructureType.Custom(SPY_PLANE_SHADOW_STRUCTURE_NAME);
+	local standing = game.ServerGame.LatestTurnStanding;
+	local shadowChance = Mod.Settings.SpyPlaneShadowChance or 0.5;
+
+	local territoryModifications = {};
+	local placedTerritoryIDs = {};
+	for _, territoryID in ipairs(coveredTerritories) do
+		local territory = standing.Territories[territoryID];
+		local alreadyHasShadow = territory.Structures ~= nil and (territory.Structures[structureID] or 0) > 0;
+		if (not alreadyHasShadow and not ArePlayersFriendly(game, territory.OwnerPlayerID, flightPlayerID) and math.random() < shadowChance) then
+			local territoryModification = WL.TerritoryModification.Create(territoryID);
+			territoryModification.AddStructuresOpt = { [structureID] = 1 };
+			table.insert(territoryModifications, territoryModification);
+			table.insert(placedTerritoryIDs, territoryID);
+		end
+	end
+
+	if (#territoryModifications == 0) then return; end
+
+	local event = WL.GameOrderEvent.Create(WL.PlayerID.Neutral, "Spy Plane Shadow sighted", {}, territoryModifications);
+	addNewOrder(event);
+
+	local priv = Mod.PrivateGameData --[[@as SpyPlanePrivateGameData]];
+	local pendingTerritoryIDs = priv.PendingSpyPlaneShadowTerritoryIDs or {};
+	for _, territoryID in ipairs(placedTerritoryIDs) do table.insert(pendingTerritoryIDs, territoryID); end
+	priv.PendingSpyPlaneShadowTerritoryIDs = pendingTerritoryIDs;
+	Mod.PrivateGameData = priv;
+end
+
 --the server enforces a hard length limit on GameOrderCustom.Payload (~1024 characters) - kept comfortably below
 --that so the exact per-point character cost (which varies with coordinate magnitude) never risks tipping over
 local SPY_PLANE_PAYLOAD_MAX_CHARS = 1000;
@@ -151,6 +194,9 @@ end
 ---hit or not, straight or curved, it doesn't matter), fired first so the plane is seen flying; then a
 ---GameOrderEvent owned by the flight's player carrying only the resulting fog change, fired last. GameOrderCustom
 ---has no VisibleToOpt, so an extra viewer (e.g. the shooter that destroyed it) needs its own copy of the order.
+---Also places a Spy Plane Shadow structure (see PlaceSpyPlaneShadows) on every covered territory that isn't the
+---flight owner's or an ally's.
+---@param game GameServerHook
 ---@param flightPlayerID PlayerID
 ---@param extraViewerPlayerID PlayerID | nil
 ---@param message string
@@ -158,7 +204,7 @@ end
 ---@param annotations table<TerritoryID, TerritoryAnnotation>
 ---@param coveredTerritories TerritoryID[]
 ---@param addNewOrder fun(order: GameOrder)
-local function RevealSpyPlaneMovement(flightPlayerID, extraViewerPlayerID, message, points, annotations, coveredTerritories, addNewOrder)
+local function RevealSpyPlaneMovement(game, flightPlayerID, extraViewerPlayerID, message, points, annotations, coveredTerritories, addNewOrder)
 	local visualPoints, payload = FitSpyPlanePointsToPayloadLimit(points);
 	local firstPoint = visualPoints[1];
 	local lastPoint = visualPoints[#visualPoints];
@@ -180,6 +226,8 @@ local function RevealSpyPlaneMovement(flightPlayerID, extraViewerPlayerID, messa
 	local fogEvent = WL.GameOrderEvent.Create(flightPlayerID, message, {}, {});
 	fogEvent.FogModsOpt = { GrantSpyPlaneVisionForTurn(coveredTerritories, flightPlayerID) };
 	addNewOrder(fogEvent);
+
+	PlaceSpyPlaneShadows(game, addNewOrder, flightPlayerID, coveredTerritories);
 end
 
 ---Grants vision of the next strip of territories along an in-progress Distance-based Steps flight (from wherever
@@ -229,7 +277,7 @@ local function AdvanceSpyPlaneFlightStep(game, flight, inclusionGenerosity, addN
 		extraViewerPlayerID = hitShot.ShooterPlayerID;
 	end
 
-	RevealSpyPlaneMovement(flight.PlayerID, extraViewerPlayerID, message, points, annotations, coveredTerritories, addNewOrder);
+	RevealSpyPlaneMovement(game, flight.PlayerID, extraViewerPlayerID, message, points, annotations, coveredTerritories, addNewOrder);
 	return isDestroyed;
 end
 
@@ -334,7 +382,7 @@ function SpyPlaneApplication.FlySpyPlaneCircle(game, addNewOrder, playerID, cent
 		end
 
 		local revealMessage = isDestroyed and "Spy Plane Destroyed" or message;
-		RevealSpyPlaneMovement(playerID, extraViewerPlayerID, revealMessage, pathPoints, annotations, coveredTerritories, addNewOrder);
+		RevealSpyPlaneMovement(game, playerID, extraViewerPlayerID, revealMessage, pathPoints, annotations, coveredTerritories, addNewOrder);
 	elseif (isSteps) then
 		StartSpyPlaneStepsFlight(game, path, playerID, centerTerritoryID, inclusionGenerosity, addNewOrder);
 	end
@@ -395,7 +443,7 @@ function SpyPlaneApplication.FlySpyPlanePath(game, addNewOrder, playerID, territ
 		end
 
 		local revealMessage = isDestroyed and "Spy Plane Destroyed" or message;
-		RevealSpyPlaneMovement(playerID, extraViewerPlayerID, revealMessage, pathPoints, annotations, coveredTerritories, addNewOrder);
+		RevealSpyPlaneMovement(game, playerID, extraViewerPlayerID, revealMessage, pathPoints, annotations, coveredTerritories, addNewOrder);
 	elseif (isSteps) then
 		StartSpyPlaneStepsFlight(game, path, playerID, endTerritoryID, inclusionGenerosity, addNewOrder);
 	end
@@ -476,5 +524,36 @@ function SpyPlaneApplication.RemoveExpiredSpyPlaneVisionFogMods(addNewOrder)
 	addNewOrder(event);
 
 	priv.PendingSpyPlaneVisionFogModIDs = nil;
+	Mod.PrivateGameData = priv;
+end
+
+---Removes every Spy Plane Shadow structure placed last turn, so each one lasts exactly one turn. Only touches the
+---territories PlaceSpyPlaneShadows actually recorded, rather than scanning the whole map.
+---@param game GameServerHook
+---@param addNewOrder fun(order: GameOrder)
+function SpyPlaneApplication.RemoveExpiredSpyPlaneShadows(game, addNewOrder)
+	local priv = Mod.PrivateGameData --[[@as SpyPlanePrivateGameData]];
+	local pendingTerritoryIDs = priv.PendingSpyPlaneShadowTerritoryIDs;
+	if (pendingTerritoryIDs == nil or #pendingTerritoryIDs == 0) then return; end;
+
+	local structureID = WL.StructureType.Custom(SPY_PLANE_SHADOW_STRUCTURE_NAME);
+	local standing = game.ServerGame.LatestTurnStanding;
+
+	local territoryModifications = {};
+	for _, territoryID in ipairs(pendingTerritoryIDs) do
+		local territory = standing.Territories[territoryID];
+		if (territory ~= nil and territory.Structures ~= nil and (territory.Structures[structureID] or 0) > 0) then
+			local territoryModification = WL.TerritoryModification.Create(territoryID);
+			territoryModification.AddStructuresOpt = { [structureID] = -1 };
+			table.insert(territoryModifications, territoryModification);
+		end
+	end
+
+	if (#territoryModifications > 0) then
+		local event = WL.GameOrderEvent.Create(WL.PlayerID.Neutral, "Spy Plane Shadow faded", {}, territoryModifications);
+		addNewOrder(event);
+	end
+
+	priv.PendingSpyPlaneShadowTerritoryIDs = nil;
 	Mod.PrivateGameData = priv;
 end
