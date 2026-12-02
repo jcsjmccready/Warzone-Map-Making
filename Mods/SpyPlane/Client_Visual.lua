@@ -5,7 +5,7 @@ require("Visuals.Group");
 require("Visuals.Vertex");
 require("Visuals.VertexArray");
 require("Visuals.2D.Rectangle");
-require("Visuals.2D.Triangle");
+require("Visuals.2D.Ellips");
 
 local PLANE_VISUAL_SIZE = 12;
 local PLANE_VISUAL_SPEED_UNITS_PER_SECOND = 400;
@@ -60,6 +60,7 @@ function CreateSpyPlaneVisualShapeParts(padding)
     local fuselageChord = PLANE_VISUAL_SIZE * 0.3 * 1.7;
     local noseLength = PLANE_VISUAL_SIZE * 0.5;
     local noseBaseX = fuselageLength / 2 + padding;
+    local noseRoundingPoints = 5;
 
     local wingSpan = PLANE_VISUAL_SIZE * 6;
     local wingChord = PLANE_VISUAL_SIZE * 0.6;
@@ -71,8 +72,11 @@ function CreateSpyPlaneVisualShapeParts(padding)
 
     return {
         Rectangle:Create(fuselageLength + 2 * padding, fuselageChord + 2 * padding),
-        --base flush with the (padded) fuselage end, tip extended outward by padding too
-        Triangle:Create(Vertex(noseBaseX, fuselageChord / 2 + padding), Vertex(noseBaseX, -(fuselageChord / 2 + padding)), Vertex(noseBaseX + noseLength + padding, 0)),
+        --rounded nose: a half-ellipse fan with noseRoundingPoints points along its curve instead of one pointed
+        --tip. noseBaseX already shifted forward by padding to stay flush with the padded fuselage end, which
+        --alone pushes the tip outward by padding too - so rx only needs noseLength, not noseLength + padding,
+        --or the tip would end up twice as far out as the rest of the outline
+        Ellips:Create(noseRoundingPoints - 1, noseLength, fuselageChord / 2 + padding, 0.5):MoveX(noseBaseX),
         Rectangle:Create(wingChord + 2 * padding, wingSpan + 2 * padding):MoveX(wingOffsetX),
         Rectangle:Create(tailChord + 2 * padding, tailSpan + 2 * padding):MoveX(tailOffsetX),
     };
