@@ -42,6 +42,6 @@ function Client_PresentSettingsUI(rootParent)
     end
 
     if (Mod.Settings.FlakGunSpyPlaneInteractionEnabled) then
-        UI.CreateLabel(flakGunCardVGroup).SetText("Spy Plane Interaction: Destroys planes that fly through its flight path").SetColor(SUBHEADING_COLOUR);
+        UI.CreateLabel(flakGunCardVGroup).SetText("Spy Plane Interaction: Destroys planes that fly through the flak").SetColor(SUBHEADING_COLOUR);
     end
 end

@@ -106,6 +106,14 @@ function Client_SaveConfigureUI(alert, addCard)
         Mod.Settings.FlakGunSourceDamagesArmies and "deal damage to armies in departing airlifts" or "cancel departing airlifts",
     };
 
+    if (Mod.Settings.FlakGunSpyPlaneInteractionEnabled) then
+        local spyPlaneEffect = "destroy a Spy Plane whose flight path crosses the target area";
+        if (Mod.Settings.FlakGunFriendlyFire) then
+            spyPlaneEffect = spyPlaneEffect .. ", including friendly planes";
+        end
+        table.insert(flakGunEffects, spyPlaneEffect);
+    end
+
     local flakGunBaseDescription = "Shoot a flak gun at a chosen territory.";
     if (#flakGunEffects > 0) then
         flakGunBaseDescription = flakGunBaseDescription .. " It will " .. JoinWithAnd(flakGunEffects) .. ".";
@@ -113,7 +121,7 @@ function Client_SaveConfigureUI(alert, addCard)
 
     local flakGunDescription = flakGunBaseDescription;
     if (Mod.Settings.FlakGunRounds > 1) then
-        flakGunDescription = flakGunDescription .. " Playing this card will also give you a temporary copy of it for the next " .. (Mod.Settings.FlakGunRounds - 1) .. " turn(s)";
+        flakGunDescription = flakGunDescription .. "\n\nPlaying this card will also give you a temporary copy of it for the next " .. (Mod.Settings.FlakGunRounds - 1) .. " turn(s)";
     end
 
     local flakGunCardId = addCard(

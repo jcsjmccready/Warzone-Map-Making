@@ -533,7 +533,7 @@ function GetSpyPlaneStepCountSuffix(totalLength)
     local maxDistancePerStep = Mod.Settings.SpyPlaneMaxDistancePerStep or 200;
     local stepCount = math.max(2, math.ceil(totalLength / maxDistancePerStep));
 
-    return " (" .. stepCount .. " steps)";
+    return " (" .. stepCount .. " turns)";
 end
 
 ---Returns how far (in whole percent) the flight from startTerritoryID to endTerritoryID exceeds
@@ -643,7 +643,6 @@ end
 
 ---@class SpyPlaneStepPreview
 ---@field Territories TerritoryID[] # territories covered by the flight during this step
----@field PlaneLocationTerritoryID TerritoryID # territory nearest the leading edge of this step - matches the "Spy Plane" position annotation
 
 ---Computes, for whichever mode (Line, Circle or Path) is currently active, every step a Steps flight (either
 ---Distance-based or Segment-based) will take - a client-side replay of the same Flight.NewProgress/Flight.Advance
@@ -679,10 +678,8 @@ function ComputeSpyPlaneStepsPreview()
     local steps = {};
     while (progress.DistanceCovered < progress.Path.TotalLength) do
         local result = Flight.Advance(progress);
-        local lastPoint = result.Points[#result.Points];
         table.insert(steps, {
             Territories = Flight.GetTerritoriesNearPoints(Game, result.Points, inclusionGenerosity),
-            PlaneLocationTerritoryID = Flight.FindNearestTerritory(Game, lastPoint.X, lastPoint.Y),
         });
     end
 
@@ -708,10 +705,9 @@ function RebuildSpyPlaneStepsRow()
         .SetPreferredWidth(50)
         .SetFlexibleWidth(0);
 
-    SpyPlaneShowPlaneLocationBtn = UI.CreateButton(SpyPlaneStepsPreviewRow)
-        .SetText("Show Plane")
-        .SetOnClick(SpyPlaneShowPlaneLocationClicked)
-        .SetFlexibleWidth(1);
+    SpyPlaneStepsLabel = UI.CreateLabel(SpyPlaneStepsPreviewRow)
+        .SetFlexibleWidth(1)
+        .SetAlignment(WL.TextAlignmentOptions.Center);
 
     SpyPlaneStepsNextBtn = UI.CreateButton(SpyPlaneStepsPreviewRow)
         .SetText("->")
@@ -727,7 +723,6 @@ end
 function RefreshSpyPlaneStepsPreview()
     SpyPlaneStepsPreview = nil;
     SpyPlaneStepsPreviewIndex = nil;
-    SpyPlaneShowPlaneLocation = false;
 
     if (not SpyPlaneStepsRowShown) then return; end
 
@@ -781,24 +776,15 @@ function SpyPlaneStepsModeClicked()
     end
 end
 
----Highlights the currently-selected preview step - either the full corridor of territories it covers, or just the
----single territory the "Spy Plane" position annotation would land on, depending on SpyPlaneShowPlaneLocation.
+---Highlights the currently-selected preview step's full corridor of territories, and shows which step of the
+---flight it is.
 function UpdateSpyPlaneStepsPreviewDisplay()
     local step = SpyPlaneStepsPreview[SpyPlaneStepsPreviewIndex];
-    if (SpyPlaneShowPlaneLocation) then
-        Game.HighlightTerritories({ step.PlaneLocationTerritoryID });
-    else
-        Game.HighlightTerritories(step.Territories);
-    end
+    Game.HighlightTerritories(step.Territories);
 
-    SpyPlaneShowPlaneLocationBtn.SetText(SpyPlaneShowPlaneLocation and "Show Flight Path" or "Show Plane");
+    SpyPlaneStepsLabel.SetText("Turn " .. SpyPlaneStepsPreviewIndex .. " of " .. #SpyPlaneStepsPreview);
     SpyPlaneStepsPreviousBtn.SetInteractable(SpyPlaneStepsPreviewIndex > 1);
     SpyPlaneStepsNextBtn.SetInteractable(SpyPlaneStepsPreviewIndex < #SpyPlaneStepsPreview);
-end
-
-function SpyPlaneShowPlaneLocationClicked()
-    SpyPlaneShowPlaneLocation = not SpyPlaneShowPlaneLocation;
-    UpdateSpyPlaneStepsPreviewDisplay();
 end
 
 function SpyPlaneStepsPreviousClicked()

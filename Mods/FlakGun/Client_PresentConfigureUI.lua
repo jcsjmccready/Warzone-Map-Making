@@ -92,7 +92,7 @@ function Create_FlakGunCard_SubOptions_UI(rootParent)
     end
 
     flakGunSpyPlaneInteractionEnabled = UI.CreateCheckBox(flakGunCardVHeading)
-        .SetText('Enable Spy Plane Interaction')
+        .SetText('Enable Spy Plane Mod Interaction (by Mgreedy)')
         .SetIsChecked(Mod.Settings.FlakGunSpyPlaneInteractionEnabled or false);
 
     local spyPlaneInteractionOptionsParent = UI.CreateVerticalLayoutGroup(flakGunCardVHeading);
@@ -115,7 +115,7 @@ function Create_FlakGunSpyPlaneInteraction_SubOptions_UI(rootParent)
     flakGunSpyPlaneInteractionVHeading = UI.CreateVerticalLayoutGroup(rootParent);
 
     UI.CreateLabel(flakGunSpyPlaneInteractionVHeading)
-        .SetText('Destroys the plane if you hit it along its flight path*')
+        .SetText('Destroys planes that fly through the flak*')
         .SetColor(BUTTON_COLOURS.DarkGray);
 end
 

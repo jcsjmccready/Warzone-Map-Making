@@ -33,9 +33,9 @@ function Client_PresentSettingsUI(rootParent)
 
     if (Mod.Settings.SpyPlaneFlightStyleSteps) then
         if (Mod.Settings.SpyPlaneStepModeDistance) then
-            UI.CreateLabel(spyPlaneCardVGroup).SetText("Flight Style: Multiple Turns (Distance-based, max " .. Mod.Settings.SpyPlaneMaxDistancePerStep .. " per step)");
+            UI.CreateLabel(spyPlaneCardVGroup).SetText("Flight Style: Multiple Turns (Distance-based, max " .. Mod.Settings.SpyPlaneMaxDistancePerStep .. " per turn)");
         else
-            UI.CreateLabel(spyPlaneCardVGroup).SetText("Flight Style: Multiple Turns (Fixed-turns, " .. Mod.Settings.SpyPlaneFlightSteps .. " segments)");
+            UI.CreateLabel(spyPlaneCardVGroup).SetText("Flight Style: Multiple Turns (" .. Mod.Settings.SpyPlaneFlightSteps .. " turns)");
         end
     else
         UI.CreateLabel(spyPlaneCardVGroup).SetText("Flight Style: Instant");

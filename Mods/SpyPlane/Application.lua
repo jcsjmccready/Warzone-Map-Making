@@ -126,9 +126,11 @@ end
 ---@param flightPlayerID PlayerID
 ---@param coveredTerritories TerritoryID[]
 local function PlaceSpyPlaneShadows(game, addNewOrder, flightPlayerID, coveredTerritories)
+	local shadowChance = Mod.Settings.SpyPlaneShadowChance or 0.5;
+	if (shadowChance <= 0) then return; end
+
 	local structureID = WL.StructureType.Custom(SPY_PLANE_SHADOW_STRUCTURE_NAME);
 	local standing = game.ServerGame.LatestTurnStanding;
-	local shadowChance = Mod.Settings.SpyPlaneShadowChance or 0.5;
 
 	local territoryModifications = {};
 	local placedTerritoryIDs = {};
