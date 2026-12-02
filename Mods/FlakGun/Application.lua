@@ -109,7 +109,7 @@ function FlakGunApplication.FireFlakGun(game, addNewOrder, playerID, targetTerri
 			Action = "ShootAtSpyPlane",
 			TerritoryID = targetTerritoryID,
 			AreaOfEffect = Mod.Settings.FlakGunAreaOfEffect or 0,
-			CheckEntireFlightPath = Mod.Settings.FlakGunDestroyPlaneOnFlightPath or false,
+			IncludeFriendlyFire = Mod.Settings.FlakGunFriendlyFire or false,
 		}, addNewOrder);
 	end
 end

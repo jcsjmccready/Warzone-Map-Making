@@ -21,6 +21,42 @@ function startsWith(str, sub)
 	return string.sub(str, 1, string.len(sub)) == sub;
 end
 
+--true if playerAID and playerBID are the same player, or are on the same (non-neutral) team
+function ArePlayersFriendly(game, playerAID, playerBID)
+	if (playerAID == playerBID) then return true; end
+
+	local playerA = game.Game.Players[playerAID];
+	local playerB = game.Game.Players[playerBID];
+	if (playerA == nil or playerB == nil) then return false; end
+
+	return playerA.Team ~= -1 and playerA.Team == playerB.Team;
+end
+
+---Encodes points as "x1,y1,x2,y2,..." for GameOrderCustom.Payload - far more compact than a generic table
+---serializer, since the server enforces a hard length limit on that field.
+---@param points FlightPoint[]
+---@return string
+function EncodeSpyPlanePoints(points)
+	local parts = {};
+	for _, point in ipairs(points) do
+		table.insert(parts, string.format("%.2f", point.X));
+		table.insert(parts, string.format("%.2f", point.Y));
+	end
+	return table.concat(parts, ",");
+end
+
+---Decodes a payload written by EncodeSpyPlanePoints back into points.
+---@param payload string
+---@return FlightPoint[]
+function DecodeSpyPlanePoints(payload)
+	local parts = split(payload, ",");
+	local points = {};
+	for i = 1, #parts, 2 do
+		table.insert(points, { X = tonumber(parts[i]), Y = tonumber(parts[i + 1]) });
+	end
+	return points;
+end
+
 function GetTerritoriesWithinDistance (game, targetTerritoryID, intMaxDistance)
     local arrTerrProcessed = {}; --list of terrs already processed
     local arrTerrResults = {}; --resultant list of terrs within specified distance

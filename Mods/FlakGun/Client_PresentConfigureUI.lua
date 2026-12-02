@@ -114,21 +114,9 @@ end
 function Create_FlakGunSpyPlaneInteraction_SubOptions_UI(rootParent)
     flakGunSpyPlaneInteractionVHeading = UI.CreateVerticalLayoutGroup(rootParent);
 
-    local destroyPlaneActionGroup = UI.CreateRadioButtonGroup(flakGunSpyPlaneInteractionVHeading);
-
-    flakGunDestroyPlaneOnCurrentLocation = UI.CreateRadioButton(flakGunSpyPlaneInteractionVHeading)
-        .SetGroup(destroyPlaneActionGroup)
-        .SetText('Destroy plane if hits current location')
-        .SetIsChecked(not Mod.Settings.FlakGunDestroyPlaneOnFlightPath);
-    
     UI.CreateLabel(flakGunSpyPlaneInteractionVHeading)
-    .SetText('You have to lead the target*')
+        .SetText('Destroys the plane if you hit it along its flight path*')
         .SetColor(BUTTON_COLOURS.DarkGray);
-
-    flakGunDestroyPlaneOnFlightPath = UI.CreateRadioButton(flakGunSpyPlaneInteractionVHeading)
-        .SetGroup(destroyPlaneActionGroup)
-        .SetText('Destroy plane if hits flight path')
-        .SetIsChecked(Mod.Settings.FlakGunDestroyPlaneOnFlightPath or false);
 end
 
 ---Builds the Airlift Source and Airlift Destination headers shown once Enable Airlift Interaction is checked.

@@ -1,5 +1,4 @@
 require("Utilities");
-require("IO.Reader");
 
 require("Visuals.Visuals");
 require("Visuals.Group");
@@ -196,8 +195,8 @@ function Client_Visual(game, order, visual)
         or startsWith(order.Message, "Flies a Spy Plane");
     if (not isSpyPlaneMovement) then return; end
 
-    local points = IO.Reader.Read(order.Payload, "table");
-    if (points == nil) then return; end
+    local points = DecodeSpyPlanePoints(order.Payload);
+    if (#points < 2) then return; end
 
     local bodyColor = GetSpyPlanePlayerColor(game, order.PlayerID);
     AnimateSpyPlaneAlongPoints(visual, points, bodyColor);

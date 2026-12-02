@@ -101,14 +101,6 @@ function Client_SaveConfigureUI(alert, addCard)
 
     Mod.Settings.FlakGunSpyPlaneInteractionEnabled = flakGunSpyPlaneInteractionEnabled.GetIsChecked();
 
-    if (Mod.Settings.FlakGunSpyPlaneInteractionEnabled) then
-        Mod.Settings.FlakGunDestroyPlaneOnCurrentLocation = flakGunDestroyPlaneOnCurrentLocation.GetIsChecked();
-        Mod.Settings.FlakGunDestroyPlaneOnFlightPath = flakGunDestroyPlaneOnFlightPath.GetIsChecked();
-    else
-        Mod.Settings.FlakGunDestroyPlaneOnCurrentLocation = false;
-        Mod.Settings.FlakGunDestroyPlaneOnFlightPath = false;
-    end
-
     local flakGunEffects = {
         Mod.Settings.FlakGunDestinationDamagesArmies and "deal damage to armies in arriving airlifts" or "cancel arriving airlifts",
         Mod.Settings.FlakGunSourceDamagesArmies and "deal damage to armies in departing airlifts" or "cancel departing airlifts",

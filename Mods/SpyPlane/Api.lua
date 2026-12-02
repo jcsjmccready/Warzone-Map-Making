@@ -37,9 +37,9 @@ local function HandleShootAtSpyPlane(data, order, game, addNewOrder)
 	if (not SpyPlaneApi.ValidateFields(SpyPlaneActions.ShootAtSpyPlane, data, order, addNewOrder, {
 		{ Name = "TerritoryID", Type = "number", Required = true },
 		{ Name = "AreaOfEffect", Type = "number", Required = false },
-		{ Name = "CheckEntireFlightPath", Type = "boolean", Required = false },
+		{ Name = "IncludeFriendlyFire", Type = "boolean", Required = false },
 	})) then return; end;
 
-	SpyPlaneApplication.RecordFlakGunShot(order.PlayerID, data.TerritoryID, data.AreaOfEffect or 0, data.CheckEntireFlightPath or false);
+	SpyPlaneApplication.RecordFlakGunShot(order.PlayerID, data.TerritoryID, data.AreaOfEffect or 0, data.IncludeFriendlyFire or false);
 end
 SpyPlaneApi.Register(SpyPlaneActions.ShootAtSpyPlane, HandleShootAtSpyPlane);
