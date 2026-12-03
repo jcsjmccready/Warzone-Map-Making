@@ -5,8 +5,8 @@ require("IO.Writer");
 IO.ModAuth = {};
 ---@type ModKey
 IO.ModAuth.LOCAL_MOD_KEY = "FlakGun_Mgreedy";
-local SKIP_HANDLED_AUTH_ORDERS = false; -- set to false while testing so the auth orders stay in the order list
-local ENABLE_LOGGING = true; -- set to true to print what ModAuth is doing to the log
+local SKIP_HANDLED_AUTH_ORDERS = true; -- set to false while testing so the auth orders stay in the order list
+local ENABLE_LOGGING = false; -- set to true to print what ModAuth is doing to the log
 
 ---@alias ModKey string # The key a mod identifies itself as when it authenticates with other mods
 

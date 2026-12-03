@@ -94,8 +94,14 @@ function FlakGunApplication.FireFlakGun(game, addNewOrder, playerID, targetTerri
 	priv.ActiveFlakGuns = activeFlakGuns;
 	Mod.PrivateGameData = priv;
 
+	local visibleTo = {};
+	local targetOwnerID = game.ServerGame.LatestTurnStanding.Territories[targetTerritoryID].OwnerPlayerID;
+	if (targetOwnerID ~= WL.PlayerID.Neutral and targetOwnerID ~= playerID) then
+		table.insert(visibleTo, targetOwnerID);
+	end
+
 	local td = game.Map.Territories[targetTerritoryID];
-	local event = WL.GameOrderEvent.Create(playerID, message, {}, {});
+	local event = WL.GameOrderEvent.Create(playerID, message, visibleTo, {});
 	event.JumpToActionSpotOpt = WL.RectangleVM.Create(td.MiddlePointX, td.MiddlePointY, td.MiddlePointX, td.MiddlePointY);
 
 	local annotations = {};

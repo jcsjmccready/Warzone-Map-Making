@@ -111,8 +111,7 @@ function GetSpyPlanePlayerColor(game, playerID)
     return (player ~= nil) and player.Color.HtmlColor or nil;
 end
 
----Finishes building the visual: wires up the plane's (already-transformed/animated) triangles, vertices and
----colors, anchored at (anchorX, anchorY).
+---Finishes building the visual, anchored at (anchorX, anchorY); frames carry the vertices and colors.
 ---@param visual Visual
 ---@param plane Group
 ---@param anchorX number
@@ -122,8 +121,6 @@ end
 function ApplySpyPlaneVisual(visual, plane, anchorX, anchorY, frames, durationMs)
     visual.SetTriangles(plane:GetTriangles())
         .SetAnchorPoint(anchorX, anchorY)
-        .SetVertices(plane:GetVertices())
-        .SetColors(plane:GetColors())
         .SetDuration(durationMs)
         .SetFrames(frames);
 end

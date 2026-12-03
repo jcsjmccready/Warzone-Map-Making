@@ -37,6 +37,7 @@ function Server_AdvanceTurn_Order(game, order, result, skipThisOrder, addNewOrde
 		-- already fired by the Server_AdvanceTurn_Start lookahead - see FlakGunApplication.PreFireQueuedFlakGunShots
 		if (FlakGunApplication.WasFlakGunShotPreFired(order.CardInstanceID)) then
 			skipThisOrder(WL.ModOrderControl.SkipAndSupressSkippedMessage);
+			addNewOrder(WL.GameOrderDiscard.Create(order.PlayerID, order.CardInstanceID)); -- skipping leaves the card in hand
 			return;
 		end
 
