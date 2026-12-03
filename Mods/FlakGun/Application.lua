@@ -5,6 +5,7 @@ require("IO.ModAuth");
 FlakGunApplication = {};
 
 local SPY_PLANE_MOD_KEY = "SpyPlane_Mgreedy"; -- IO.ModAuth.LOCAL_MOD_KEY from Spy Plane's own IO/ModAuth.lua
+local FLAK_GUN_ORDER_ICON = "WhiteFlakGun"; -- OrderIcons/WhiteFlakGun.png
 
 ---@class ActiveFlakGun # A Flak Gun barrage active for the remainder of the current turn
 ---@field TerritoryId TerritoryID # The territory the Flak Gun was fired at
@@ -102,6 +103,7 @@ function FlakGunApplication.FireFlakGun(game, addNewOrder, playerID, targetTerri
 
 	local td = game.Map.Territories[targetTerritoryID];
 	local event = WL.GameOrderEvent.Create(playerID, message, visibleTo, {});
+	event.Icon = FLAK_GUN_ORDER_ICON;
 	event.JumpToActionSpotOpt = WL.RectangleVM.Create(td.MiddlePointX, td.MiddlePointY, td.MiddlePointX, td.MiddlePointY);
 
 	event.TerritoryAnnotationsOpt = {
@@ -148,6 +150,7 @@ local function CancelAirliftOrder(order, skipThisOrder, addNewOrder, territoryID
 
 	local message = "Airlift " .. locationDescription .. " was shot down by a Flak Gun";
 	local event = WL.GameOrderEvent.Create(order.PlayerID, message, {}, {});
+	event.Icon = FLAK_GUN_ORDER_ICON;
 	event.TerritoryAnnotationsOpt = { [territoryID] = WL.TerritoryAnnotation.Create("Airlift Shot down", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Cordovan)) };
 	addNewOrder(event);
 end
@@ -186,6 +189,7 @@ local function DamageAirliftedArmies(order, addNewOrder, armiesAirlifted, hits, 
 
 	local message = "Airlift into " .. toTerritoryName .. " was damaged by a Flak Gun(s)";
 	local event = WL.GameOrderEvent.Create(order.PlayerID, message, {}, {territoryModification});
+	event.Icon = FLAK_GUN_ORDER_ICON;
 	event.TerritoryAnnotationsOpt = { [order.ToTerritoryID] = WL.TerritoryAnnotation.Create("Airlift Damaged", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Cordovan)) };
 	addNewOrder(event);
 end

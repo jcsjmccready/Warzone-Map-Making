@@ -214,7 +214,8 @@ local function RevealSpyPlaneMovement(game, flightPlayerID, extraViewerPlayerID,
 		addNewOrder(visualOrder);
 	end
 
-	local fogEvent = WL.GameOrderEvent.Create(flightPlayerID, message, {}, {});
+	local fogEvent = WL.GameOrderEvent.Create(flightPlayerID, "Spy plane grants vision", {}, {});
+	fogEvent.Icon = "Plane";
 	fogEvent.FogModsOpt = { GrantSpyPlaneVisionForTurn(coveredTerritories, flightPlayerID) };
 	addNewOrder(fogEvent);
 

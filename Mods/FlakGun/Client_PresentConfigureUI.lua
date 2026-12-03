@@ -92,7 +92,7 @@ function Create_FlakGunCard_SubOptions_UI(rootParent)
     end
 
     flakGunSpyPlaneInteractionEnabled = UI.CreateCheckBox(flakGunCardVHeading)
-        .SetText('Enable Spy Plane Mod Interaction (by Mgreedy)')
+        .SetText('Enable Spy Plane Mod (by Mgreedy) Interaction')
         .SetIsChecked(Mod.Settings.FlakGunSpyPlaneInteractionEnabled or false);
 
     local spyPlaneInteractionOptionsParent = UI.CreateVerticalLayoutGroup(flakGunCardVHeading);
