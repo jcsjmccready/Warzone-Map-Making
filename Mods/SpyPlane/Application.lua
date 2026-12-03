@@ -54,48 +54,37 @@ function SpyPlaneApplication.RecordFlakGunShot(shooterPlayerID, territoryID, are
 	Mod.PrivateGameData = priv;
 end
 
----Checks points against every pending Flak Gun shot recorded this turn, using maxDistanceFromLine as how close a
----territory must come to points to count as hit (matching the generosity used elsewhere for territory coverage,
----so a shot can hit anywhere the flight's own vision would reach). Returns the earliest point index hit and the
----shot responsible, or nil, nil if nothing hit. A shot checks the whole point-chain and stops at whichever
----area-of-effect territory it reaches first. A shot never hits flightPlayerID's own flight (or a teammate's)
----unless it was recorded with IncludeFriendlyFire.
+local SPY_PLANE_HIT_SAMPLE_SPACING = 5; -- map units between checks of which territory the plane is over
+
+---Earliest distance along points at which the plane flies over a pending Flak Gun shot's area of effect, and that
+---shot, or nil, nil. Friendly shots are ignored unless recorded with IncludeFriendlyFire.
 ---@param game GameServerHook
 ---@param points FlightPoint[]
----@param maxDistanceFromLine number
 ---@param flightPlayerID PlayerID
----@return integer | nil hitPointIndex
+---@return number | nil hitDistance
 ---@return PendingFlakGunShot | nil hitByShot
-local function FindSpyPlaneFlakGunHit(game, points, maxDistanceFromLine, flightPlayerID)
+local function FindSpyPlaneFlakGunHit(game, points, flightPlayerID)
 	local shots = (Mod.PrivateGameData --[[@as SpyPlanePrivateGameData]]).PendingFlakGunShotsThisTurn or {};
 
-	local earliestHitIndex = nil;
+	local earliestHitDistance = nil;
 	local earliestHitShot = nil;
 	for _, shot in ipairs(shots) do
 		local isFriendly = not shot.IncludeFriendlyFire and ArePlayersFriendly(game, shot.ShooterPlayerID, flightPlayerID);
 		if (not isFriendly) then
-			local areaTerritoryIDs = GetTerritoriesWithinDistance(game, shot.TerritoryID, shot.AreaOfEffect);
-			for _, areaTerritoryID in ipairs(areaTerritoryIDs) do
-				local hitIndex = Flight.FindEarliestPointIndexNearTerritory(game, points, areaTerritoryID, maxDistanceFromLine);
-				if (hitIndex ~= nil and (earliestHitIndex == nil or hitIndex < earliestHitIndex)) then
-					earliestHitIndex = hitIndex;
-					earliestHitShot = shot;
-				end
+			local areaTerritoryIDs = {};
+			for _, areaTerritoryID in ipairs(GetTerritoriesWithinDistance(game, shot.TerritoryID, shot.AreaOfEffect)) do
+				areaTerritoryIDs[areaTerritoryID] = true;
+			end
+
+			local hitDistance = Flight.FindEarliestDistanceOverTerritories(game, points, areaTerritoryIDs, SPY_PLANE_HIT_SAMPLE_SPACING);
+			if (hitDistance ~= nil and (earliestHitDistance == nil or hitDistance < earliestHitDistance)) then
+				earliestHitDistance = hitDistance;
+				earliestHitShot = shot;
 			end
 		end
 	end
 
-	return earliestHitIndex, earliestHitShot;
-end
-
----Returns the prefix of points up to and including index hitIndex.
----@param points FlightPoint[]
----@param hitIndex integer
----@return FlightPoint[]
-local function TruncatePointsAtHit(points, hitIndex)
-	local truncated = {};
-	for i = 1, hitIndex do table.insert(truncated, points[i]); end
-	return truncated;
+	return earliestHitDistance, earliestHitShot;
 end
 
 ---Grants the given player Visible fog of the given territories for the remainder of this turn only, registering
@@ -246,11 +235,11 @@ local function AdvanceSpyPlaneFlightStep(game, flight, inclusionGenerosity, addN
 	local result = Flight.Advance(flight.Progress);
 	local points = result.Points;
 
-	local hitPointIndex, hitShot = FindSpyPlaneFlakGunHit(game, points, inclusionGenerosity, flight.PlayerID);
+	local hitDistance, hitShot = FindSpyPlaneFlakGunHit(game, points, flight.PlayerID);
 	local isDestroyed = hitShot ~= nil;
 	if (isDestroyed) then
-		---@cast hitPointIndex integer
-		points = TruncatePointsAtHit(points, hitPointIndex);
+		---@cast hitDistance number
+		points = Flight.TruncatePointsAtDistance(points, hitDistance);
 	end
 
 	local coveredTerritories = Flight.GetTerritoriesNearPoints(game, points, inclusionGenerosity);
@@ -355,11 +344,11 @@ function SpyPlaneApplication.FlySpyPlaneCircle(game, addNewOrder, playerID, cent
 
 	if (Mod.Settings.SpyPlaneFlightStyleInstant) then
 		local pathPoints = Flight.PointsBetween(path, 0, path.TotalLength);
-		local hitPointIndex, hitShot = FindSpyPlaneFlakGunHit(game, pathPoints, inclusionGenerosity, playerID);
+		local hitDistance, hitShot = FindSpyPlaneFlakGunHit(game, pathPoints, playerID);
 		local isDestroyed = hitShot ~= nil;
 		if (isDestroyed) then
-			---@cast hitPointIndex integer
-			pathPoints = TruncatePointsAtHit(pathPoints, hitPointIndex);
+			---@cast hitDistance number
+			pathPoints = Flight.TruncatePointsAtDistance(pathPoints, hitDistance);
 		end
 
 		local coveredTerritories = Flight.GetTerritoriesNearPoints(game, pathPoints, inclusionGenerosity);
@@ -415,11 +404,11 @@ function SpyPlaneApplication.FlySpyPlanePath(game, addNewOrder, playerID, territ
 
 	if (Mod.Settings.SpyPlaneFlightStyleInstant) then
 		local pathPoints = Flight.PointsBetween(path, 0, path.TotalLength);
-		local hitPointIndex, hitShot = FindSpyPlaneFlakGunHit(game, pathPoints, inclusionGenerosity, playerID);
+		local hitDistance, hitShot = FindSpyPlaneFlakGunHit(game, pathPoints, playerID);
 		local isDestroyed = hitShot ~= nil;
 		if (isDestroyed) then
-			---@cast hitPointIndex integer
-			pathPoints = TruncatePointsAtHit(pathPoints, hitPointIndex);
+			---@cast hitDistance number
+			pathPoints = Flight.TruncatePointsAtDistance(pathPoints, hitDistance);
 		end
 
 		local coveredTerritories = Flight.GetTerritoriesNearPoints(game, pathPoints, inclusionGenerosity);

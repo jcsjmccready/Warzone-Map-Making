@@ -104,12 +104,9 @@ function FlakGunApplication.FireFlakGun(game, addNewOrder, playerID, targetTerri
 	local event = WL.GameOrderEvent.Create(playerID, message, visibleTo, {});
 	event.JumpToActionSpotOpt = WL.RectangleVM.Create(td.MiddlePointX, td.MiddlePointY, td.MiddlePointX, td.MiddlePointY);
 
-	local annotations = {};
-	for territoryID, _ in pairs(affectedTerritories) do
-		annotations[territoryID] = WL.TerritoryAnnotation.Create(".", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Cordovan));
-	end
-	annotations[targetTerritoryID] = WL.TerritoryAnnotation.Create("Flak", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Cordovan));
-	event.TerritoryAnnotationsOpt = annotations;
+	event.TerritoryAnnotationsOpt = {
+		[targetTerritoryID] = WL.TerritoryAnnotation.Create("Flak", 8, GetColourIntegerFromHex(BUTTON_COLOURS.Cordovan)),
+	};
 
 	addNewOrder(event);
 

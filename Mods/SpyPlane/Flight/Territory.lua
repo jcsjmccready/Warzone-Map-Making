@@ -56,26 +56,60 @@ function Flight.GetTerritoriesNearPoints(game, points, maxDistanceFromLine)
 	return covered;
 end
 
----Returns the 1-based index into points of the earliest sub-segment that brings territoryID's centerpoint within
----maxDistanceFromLine of the connected point-chain, or nil if it never comes that close. Unlike
----Flight.GetTerritoriesNearPoints (which checks every territory against the whole chain), this checks one
----territory and reports where along the chain it was first reached - for truncating a path at that point.
+---@param a FlightPoint
+---@param b FlightPoint
+---@return number
+local function GetSegmentLength(a, b)
+	local dx, dy = b.X - a.X, b.Y - a.Y;
+	return math.sqrt(dx * dx + dy * dy);
+end
+
+---Distance along the point-chain at which it first passes over one of territoryIDs (the territory whose centerpoint is
+---nearest), sampled every sampleSpacing map units, or nil if it never does.
 ---@param game GameServerHook | GameClientHook
 ---@param points FlightPoint[] # At least 2 points
----@param territoryID TerritoryID
----@param maxDistanceFromLine number
----@return integer | nil
-function Flight.FindEarliestPointIndexNearTerritory(game, points, territoryID, maxDistanceFromLine)
-	local territoryDetails = game.Map.Territories[territoryID];
-	local px, py = territoryDetails.MiddlePointX, territoryDetails.MiddlePointY;
-
+---@param territoryIDs table<TerritoryID, boolean>
+---@param sampleSpacing number
+---@return number | nil
+function Flight.FindEarliestDistanceOverTerritories(game, points, territoryIDs, sampleSpacing)
+	local travelled = 0;
 	for i = 2, #points do
-		if (DistanceFromPointToSegment(px, py, points[i - 1], points[i]) <= maxDistanceFromLine) then
-			return i;
+		local a, b = points[i - 1], points[i];
+		local segmentLength = GetSegmentLength(a, b);
+		local sampleCount = math.max(1, math.ceil(segmentLength / sampleSpacing));
+		for sample = 0, sampleCount do
+			local t = sample / sampleCount;
+			local x = a.X + t * (b.X - a.X);
+			local y = a.Y + t * (b.Y - a.Y);
+			if (territoryIDs[Flight.FindNearestTerritory(game, x, y)]) then
+				return travelled + t * segmentLength;
+			end
 		end
+		travelled = travelled + segmentLength;
 	end
 
 	return nil;
+end
+
+---The point-chain cut off at distance along it, ending on an interpolated point.
+---@param points FlightPoint[] # At least 2 points
+---@param distance number
+---@return FlightPoint[] # At least 2 points
+function Flight.TruncatePointsAtDistance(points, distance)
+	local truncated = { points[1] };
+	local travelled = 0;
+	for i = 2, #points do
+		local a, b = points[i - 1], points[i];
+		local segmentLength = GetSegmentLength(a, b);
+		if (travelled + segmentLength >= distance) then
+			local t = (segmentLength > 0) and ((distance - travelled) / segmentLength) or 0;
+			table.insert(truncated, { X = a.X + t * (b.X - a.X), Y = a.Y + t * (b.Y - a.Y) });
+			return truncated;
+		end
+		table.insert(truncated, b);
+		travelled = travelled + segmentLength;
+	end
+	return truncated;
 end
 
 ---Returns the TerritoryID of whichever territory on the map has its centerpoint closest to (x, y).
