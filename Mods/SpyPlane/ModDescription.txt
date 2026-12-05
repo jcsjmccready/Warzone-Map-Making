@@ -1,0 +1,5 @@
+The Spy Plane Card allows a player to fly a plane along points or in a circle, revealing territories under its path.
+Territories are included based on a configurable proximity of their centerpoints to the path of the plane.
+A plane can fly the path instantly or across multiple turns, revealing as it goes.
+
+Planes can be shot down via the Flak Gun Mod by Mgreedy.

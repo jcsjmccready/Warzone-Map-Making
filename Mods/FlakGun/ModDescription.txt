@@ -1,0 +1,4 @@
+The Flak Gun Card allows a player to interact with "airborne" mechanics.
+Examples include:
+- shooting down an airlift, cancelling it, or damaging the armies inside.
+- shooting down a spy plane (from the Spy Plane mod by Mgreedy)
