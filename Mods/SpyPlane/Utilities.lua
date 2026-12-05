@@ -32,8 +32,7 @@ function ArePlayersFriendly(game, playerAID, playerBID)
 	return playerA.Team ~= -1 and playerA.Team == playerB.Team;
 end
 
----Encodes points as "x1,y1,x2,y2,..." for GameOrderCustom.Payload - far more compact than a generic table
----serializer, since the server enforces a hard length limit on that field.
+---Encodes points as "x1,y1,x2,y2,..." for GameOrderCustom.Payload to be as compact as possible
 ---@param points FlightPoint[]
 ---@return string
 function EncodeSpyPlanePoints(points)

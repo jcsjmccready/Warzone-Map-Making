@@ -54,7 +54,7 @@ function SpyPlaneApplication.RecordFlakGunShot(shooterPlayerID, territoryID, are
 	Mod.PrivateGameData = priv;
 end
 
-local SPY_PLANE_HIT_SAMPLE_SPACING = 5; -- map units between checks of which territory the plane is over
+local SPY_PLANE_HIT_SAMPLE_SPACING = 20; -- map units between checks of which territory the plane is over
 
 ---Earliest distance along points at which the plane flies over a pending Flak Gun shot's area of effect, and that
 ---shot, or nil, nil. Friendly shots are ignored unless recorded with IncludeFriendlyFire.
@@ -87,9 +87,6 @@ local function FindSpyPlaneFlakGunHit(game, points, flightPlayerID)
 	return earliestHitDistance, earliestHitShot;
 end
 
----Grants the given player Visible fog of the given territories for the remainder of this turn only, registering
----the FogMod so RemoveExpiredSpyPlaneVisionFogMods removes it again at the start of the player's next turn. Shared
----by Instant's single whole-flight reveal and each individual step of a Distance-based Steps flight.
 ---@param coveredTerritories TerritoryID[]
 ---@param playerID PlayerID
 ---@return FogMod
@@ -104,12 +101,6 @@ local function GrantSpyPlaneVisionForTurn(coveredTerritories, playerID)
 	return fogMod;
 end
 
----Places a "Spy Plane Shadow" structure on every one of coveredTerritories not controlled by flightPlayerID or an
----ally of theirs (so an opponent's or Neutral territory) - skipping any that already have one this turn, so
----several flights (or several steps of the same flight) crossing the same territory never show more than one
----shadow. Each eligible territory independently has a SpyPlaneShadowChance chance of actually getting one. Tracks
----every territory it actually places on so RemoveExpiredSpyPlaneShadows can clear them cheaply at the start of
----the next turn, without scanning the whole map.
 ---@param game GameServerHook
 ---@param addNewOrder fun(order: GameOrder)
 ---@param flightPlayerID PlayerID
@@ -146,9 +137,7 @@ local function PlaceSpyPlaneShadows(game, addNewOrder, flightPlayerID, coveredTe
 	Mod.PrivateGameData = priv;
 end
 
---the server enforces a hard length limit on GameOrderCustom.Payload (~1024 characters) - kept comfortably below
---that so the exact per-point character cost (which varies with coordinate magnitude) never risks tipping over
-local SPY_PLANE_PAYLOAD_MAX_CHARS = 1000;
+local ORDER_PAYLOAD_MAX_CHARS = 1000;
 
 ---Evenly thins points down to at most maxCount entries, always keeping the first and last point.
 ---@param points FlightPoint[]
@@ -172,21 +161,14 @@ end
 ---@return string payload
 local function FitSpyPlanePointsToPayloadLimit(points)
 	local payload = EncodeSpyPlanePoints(points);
-	while (#payload > SPY_PLANE_PAYLOAD_MAX_CHARS and #points > 2) do
-		local targetCount = math.max(2, math.floor(#points * SPY_PLANE_PAYLOAD_MAX_CHARS / #payload) - 1);
+	while (#payload > ORDER_PAYLOAD_MAX_CHARS and #points > 2) do
+		local targetCount = math.max(2, math.floor(#points * ORDER_PAYLOAD_MAX_CHARS / #payload) - 1);
 		points = ThinSpyPlanePoints(points, targetCount);
 		payload = EncodeSpyPlanePoints(points);
 	end
 	return points, payload;
 end
 
----Fires the orders behind a flight's movement this turn: a GameOrderCustom per viewer carrying the flight's
----exact points (Client_Visual decodes these straight from Payload and animates them verbatim - truncated at a
----hit or not, straight or curved, it doesn't matter), fired first so the plane is seen flying; then a
----GameOrderEvent owned by the flight's player carrying only the resulting fog change, fired last. GameOrderCustom
----has no VisibleToOpt, so an extra viewer (e.g. the shooter that destroyed it) needs its own copy of the order.
----Also places a Spy Plane Shadow structure (see PlaceSpyPlaneShadows) on every covered territory that isn't the
----flight owner's or an ally's.
 ---@param game GameServerHook
 ---@param flightPlayerID PlayerID
 ---@param extraViewerPlayerID PlayerID | nil
@@ -222,15 +204,11 @@ local function RevealSpyPlaneMovement(game, flightPlayerID, extraViewerPlayerID,
 	PlaceSpyPlaneShadows(game, addNewOrder, flightPlayerID, coveredTerritories);
 end
 
----Grants vision of the next strip of territories along an in-progress Distance-based Steps flight (from wherever
----it left off, up to its Flight.ComputeStepDistance-sized step further along). Used both for a flight's first
----step (played as part of its own order) and every subsequent step (advanced automatically by
----SpyPlaneApplication.AdvanceActiveSpyPlaneFlights at the start of each of the flight's following turns).
 ---@param game GameServerHook
 ---@param flight SpyPlaneActiveFlight
 ---@param inclusionGenerosity number
 ---@param addNewOrder fun(order: GameOrder)
----@param isFirstStep boolean|nil # If true, also annotates the flight's actual starting territory (distinct from this step's current-location annotation, which is based on the step's midpoint and may not match the true start)
+---@param isFirstStep boolean|nil # If true, also annotates the flight's actual starting territory)
 ---@return boolean isDestroyed # True if a pending Flak Gun shot hit this step, in which case the flight must not continue
 local function AdvanceSpyPlaneFlightStep(game, flight, inclusionGenerosity, addNewOrder, isFirstStep)
 	local result = Flight.Advance(flight.Progress);
@@ -288,9 +266,6 @@ local function ComputeSpyPlaneStepDistance(path)
 	return Flight.ComputeStepDistance(path.TotalLength, maxDistancePerStep);
 end
 
----Kicks off a Steps flight along path: grants vision of the first step immediately (same as Instant does for the
----whole flight), then (if more than one step is needed) queues the rest to be advanced automatically on the
----player's following turns via SpyPlaneApplication.AdvanceActiveSpyPlaneFlights.
 ---@param game GameServerHook
 ---@param path FlightPath
 ---@param playerID PlayerID
@@ -318,12 +293,6 @@ local function StartSpyPlaneStepsFlight(game, path, playerID, endTerritoryID, in
 	end
 end
 
----Flies a Spy Plane in a full loop of the given radius around centerTerritoryID, starting at the top of the loop -
----depending on the configured flight style, either grants the player vision of the whole loop for this turn
----(Instant), or kicks off a Steps flight the same way SpyPlaneApplication.FlySpyPlanePath does. radius is clamped to
----[1, Maximum Flight Distance / (2*pi)] - the player picks it client-side, but the server re-clamps rather than
----trusting the card's modData as-is, since Maximum Flight Distance is treated as the loop's largest allowed
----circumference.
 ---@param game GameServerHook
 ---@param addNewOrder fun(order: GameOrder)
 ---@param playerID PlayerID
@@ -380,9 +349,6 @@ function SpyPlaneApplication.FlySpyPlaneCircle(game, addNewOrder, playerID, cent
 	end
 end
 
----Flies a Spy Plane along the multi-waypoint route through territoryIDs (in order) - a straight Line flight between
----two territories is just the 2-territory case of this. Depending on the configured flight style, either grants
----the player vision of the whole route for this turn (Instant), or kicks off a Steps flight.
 ---@param game GameServerHook
 ---@param addNewOrder fun(order: GameOrder)
 ---@param playerID PlayerID
@@ -452,11 +418,7 @@ function SpyPlaneApplication.AdvanceActiveSpyPlaneFlights(game, addNewOrder)
 	local inclusionGenerosity = Mod.Settings.SpyPlaneInclusionGenerosity or 50;
 	local remainingFlights = {};
 	for _, flight in ipairs(activeFlights) do
-		--AdvanceSpyPlaneFlightStep (via GrantSpyPlaneVisionForTurn) does its own read-modify-write of
-		--Mod.PrivateGameData for PendingSpyPlaneVisionFogModIDs, so we must not hold a snapshot of it across this
-		--loop - re-read fresh below instead of writing back a copy taken before the loop ran
 		local isDestroyed = AdvanceSpyPlaneFlightStep(game, flight, inclusionGenerosity, addNewOrder);
-
 		if (not isDestroyed and flight.Progress.DistanceCovered < flight.Progress.Path.TotalLength) then
 			table.insert(remainingFlights, flight);
 		end
@@ -503,8 +465,6 @@ function SpyPlaneApplication.RunDeferredAdvanceSpyPlaneFlightsAtEndOfTurnIfDue(g
 	SpyPlaneApplication.AdvanceActiveSpyPlaneFlights(game, addNewOrder);
 end
 
----Removes any Spy Plane vision FogMods granted last turn, so each turn's vision (whether from Instant or a single
----Distance-based Steps step) lasts exactly one turn - mirrors OrderNeutral's RemoveExpiredVisionFogMods.
 ---@param addNewOrder fun(order: GameOrder)
 function SpyPlaneApplication.RemoveExpiredSpyPlaneVisionFogMods(addNewOrder)
 	local priv = Mod.PrivateGameData --[[@as SpyPlanePrivateGameData]];
@@ -519,8 +479,6 @@ function SpyPlaneApplication.RemoveExpiredSpyPlaneVisionFogMods(addNewOrder)
 	Mod.PrivateGameData = priv;
 end
 
----Removes every Spy Plane Shadow structure placed last turn, so each one lasts exactly one turn. Only touches the
----territories PlaceSpyPlaneShadows actually recorded, rather than scanning the whole map.
 ---@param game GameServerHook
 ---@param addNewOrder fun(order: GameOrder)
 function SpyPlaneApplication.RemoveExpiredSpyPlaneShadows(game, addNewOrder)

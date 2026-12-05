@@ -45,12 +45,7 @@ function GetSpyPlaneHeadingDegrees(dx, dy)
     return degrees;
 end
 
----Builds the raw pieces of a simple glider-shaped plane silhouette (fuselage + pointed nose + main wing + tail
----wing), facing +X by default so Client_Visual can rotate the assembled group to the flight's heading before
----animating it along that direction. padding grows each piece outward by a fixed amount on every side (around
----its own center, not the shape's origin) - used to build a uniformly larger copy behind the normal-size body
----for an outline effect. A multiplicative scale would instead grow the long dimensions far more than the thin
----ones, leaving the outline visible only at the wingtips/nose/tail and not along the long straight edges.
+---Builds a simple glider-shaped plane silhouette facing +X by default so Client_Visual can rotate the group.
 ---@param padding number? # Defaults to 0
 ---@return VisualObject[]
 function CreateSpyPlaneVisualShapeParts(padding)
@@ -72,8 +67,7 @@ function CreateSpyPlaneVisualShapeParts(padding)
 
     return {
         Rectangle:Create(fuselageLength + 2 * padding, fuselageChord + 2 * padding),
-        --rounded nose: a half-ellipse fan with noseRoundingPoints points along its curve instead of one pointed
-        --tip. noseBaseX already shifted forward by padding to stay flush with the padded fuselage end, which
+        --rounded nose: a half-ellipse fan with noseRoundingPoints points along its curve. noseBaseX already shifted forward by padding to stay flush with the padded fuselage end, which
         --alone pushes the tip outward by padding too - so rx only needs noseLength, not noseLength + padding,
         --or the tip would end up twice as far out as the rest of the outline
         Ellips:Create(noseRoundingPoints - 1, noseLength, fuselageChord / 2 + padding, 0.5):MoveX(noseBaseX),
@@ -82,9 +76,6 @@ function CreateSpyPlaneVisualShapeParts(padding)
     };
 end
 
----Builds the plane visual: a uniformly padded copy of the silhouette behind the normal-size body (colored
----bodyColor, defaulting to PLANE_VISUAL_COLOR), so the larger copy's edges peek out from behind as an outline.
----The outline is black or white, whichever contrasts with bodyColor - see GetSpyPlaneOutlineColor.
 ---@param bodyColor string? # "#RRGGBB", defaults to PLANE_VISUAL_COLOR
 ---@return Group
 function CreateSpyPlaneVisualShape(bodyColor)
@@ -102,7 +93,6 @@ function CreateSpyPlaneVisualShape(bodyColor)
     return plane;
 end
 
----The playing player's own color (as set in the lobby), or nil if unavailable (e.g. a Neutral-played order).
 ---@param game GameClientHook
 ---@param playerID PlayerID
 ---@return string? # "#RRGGBB"
@@ -111,7 +101,6 @@ function GetSpyPlanePlayerColor(game, playerID)
     return (player ~= nil) and player.Color.HtmlColor or nil;
 end
 
----Finishes building the visual, anchored at (anchorX, anchorY); frames carry the vertices and colors.
 ---@param visual Visual
 ---@param plane Group
 ---@param anchorX number
@@ -125,7 +114,6 @@ function ApplySpyPlaneVisual(visual, plane, anchorX, anchorY, frames, durationMs
         .SetFrames(frames);
 end
 
----Total length (sum of consecutive segment lengths) of an ordered list of points.
 ---@param points FlightPoint[]
 ---@return number
 function GetSpyPlanePathLength(points)
@@ -136,8 +124,6 @@ function GetSpyPlanePathLength(points)
     return length;
 end
 
----Duration (ms) to animate a path of the given length at PLANE_VISUAL_SPEED_UNITS_PER_SECOND, clamped to the
----Visual API's own [1, 10000] range so a very short or very long flight doesn't look instant or unbearably slow.
 ---@param pathLength number
 ---@return number
 function GetSpyPlaneAnimationDurationMs(pathLength)
@@ -145,11 +131,8 @@ function GetSpyPlaneAnimationDurationMs(pathLength)
     return math.min(PLANE_VISUAL_MAX_DURATION_MS, math.max(PLANE_VISUAL_MIN_DURATION_MS, durationMs));
 end
 
----Animates the plane flying through an ordered list of real-world points (at least 2), reorienting at each
----segment so it noses along whatever curve the points trace - the exact points of whatever flight this is (a
----straight Line/Path leg, a Circle's sampled arc, or either truncated at a Flak Gun hit), decoded straight from
----the order's own Payload by Client_Visual. The shape is rebuilt and rotated fresh for every frame - unlike a
----single straight segment, the heading isn't constant across the whole animation.
+---Animates the plane through an ordered list of points reorienting to follow the path.
+---The shape is rebuilt and rotated fresh for every frame
 ---@param visual Visual
 ---@param points FlightPoint[] # At least 2, in travel order
 ---@param bodyColor string? # "#RRGGBB"
@@ -181,9 +164,7 @@ function AnimateSpyPlaneAlongPoints(visual, points, bodyColor)
     ApplySpyPlaneVisual(visual, CreateSpyPlaneVisualShape(bodyColor), anchorX, anchorY, frames, durationMs);
 end
 
----Client_Visual hook. Spy Plane's flight-movement orders are GameOrderCustom, carrying the exact points flown
----(straight, curved, or truncated at a Flak Gun hit) in Payload - identified by Message, same as any other
----mod's orders are told apart, since GameOrderCustom carries no other marker of which mod/action built it.
+---Client_Visual hook
 ---@param game GameClientHook
 ---@param order GameOrder
 ---@param visual Visual
