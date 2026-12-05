@@ -49,7 +49,7 @@ function Create_SpyPlaneCard_SubOptions_UI(rootParent)
     UI.CreateLabel(spyPlaneCardVHeading).SetText('Mod Behaviour:').SetColor(SUBHEADING_COLOUR);
 
     local horz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
-    UI.CreateLabel(horz).SetText('% chance spy plane leaves a shadow over enemy territories').SetPreferredWidth(290);
+    UI.CreateLabel(horz).SetText('Chance (0 to 1) spy plane leaves a shadow over enemy territories').SetPreferredWidth(290);
     spyPlaneShadowChance = UI.CreateNumberInputField(horz)
         .SetWholeNumbers(false)
         .SetSliderMinValue(0)
@@ -252,7 +252,7 @@ function Create_SpyPlaneStepModeDistance_SubOptions_UI(rootParent)
     spyPlaneMaxDistancePerStepVHeading = UI.CreateVerticalLayoutGroup(rootParent);
 
     local horz = UI.CreateHorizontalLayoutGroup(spyPlaneMaxDistancePerStepVHeading);
-    UI.CreateLabel(horz).SetText('Maximum distance per step').SetPreferredWidth(290);
+    UI.CreateLabel(horz).SetText('Maximum distance per turn').SetPreferredWidth(290);
     spyPlaneMaxDistancePerStep = UI.CreateNumberInputField(horz)
         .SetSliderMinValue(50)
         .SetSliderMaxValue(1000)

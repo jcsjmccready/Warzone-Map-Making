@@ -1,3 +1,5 @@
+LATEST_SETTINGS_VERSION = 1;
+
 function split(str, pat)
    local t = {}  -- NOTE: use {n = 0} in Lua-5.0
    local fpat = "(.-)" .. pat

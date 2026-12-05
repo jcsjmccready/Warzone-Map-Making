@@ -28,7 +28,7 @@ function Client_PresentSettingsUI(rootParent)
     if (Mod.Settings.FlakGunAirliftInteractionEnabled) then
         UI.CreateLabel(flakGunCardVGroup).SetText("Airlift Interaction:").SetColor(SUBHEADING_COLOUR);
 
-        UI.CreateLabel(flakGunCardVGroup).SetText("Targets Airlift Arrival: " .. (Mod.Settings.FlakGunSourceDamagesArmies and "Damages armies" or "Cancels airlift"));
+        UI.CreateLabel(flakGunCardVGroup).SetText("Targets Airlift Source: " .. (Mod.Settings.FlakGunSourceDamagesArmies and "Damages armies" or "Cancels airlift"));
         if (Mod.Settings.FlakGunSourceDamagesArmies) then
             UI.CreateLabel(flakGunCardVGroup).SetText("  Damage: " .. math.floor((Mod.Settings.FlakGunSourceDamagePercent or 0) * 100) .. "% (minimum " .. (Mod.Settings.FlakGunSourceMinDamage or 0) .. " armies)");
         end

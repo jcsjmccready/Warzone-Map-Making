@@ -101,10 +101,11 @@ function Client_SaveConfigureUI(alert, addCard)
 
     Mod.Settings.FlakGunSpyPlaneInteractionEnabled = flakGunSpyPlaneInteractionEnabled.GetIsChecked();
 
-    local flakGunEffects = {
-        Mod.Settings.FlakGunDestinationDamagesArmies and "deal damage to armies in arriving airlifts" or "cancel arriving airlifts",
-        Mod.Settings.FlakGunSourceDamagesArmies and "deal damage to armies in departing airlifts" or "cancel departing airlifts",
-    };
+    local flakGunEffects = {};
+    if (Mod.Settings.FlakGunAirliftInteractionEnabled) then
+        table.insert(flakGunEffects, Mod.Settings.FlakGunDestinationDamagesArmies and "deal damage to armies in arriving airlifts" or "cancel arriving airlifts");
+        table.insert(flakGunEffects, Mod.Settings.FlakGunSourceDamagesArmies and "deal damage to armies in departing airlifts" or "cancel departing airlifts");
+    end
 
     if (Mod.Settings.FlakGunSpyPlaneInteractionEnabled) then
         local spyPlaneEffect = "destroy a Spy Plane whose flight path crosses the target area";
@@ -148,5 +149,7 @@ function Client_SaveConfigureUI(alert, addCard)
             0);
 
         Mod.Settings.FlakGunTemporaryCardID = temporaryFlakGunCardId;
+    else
+        Mod.Settings.FlakGunTemporaryCardID = nil;
     end
 end
