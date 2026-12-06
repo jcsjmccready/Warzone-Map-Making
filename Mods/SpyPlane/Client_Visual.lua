@@ -114,7 +114,7 @@ function ApplySpyPlaneVisual(visual, plane, anchorX, anchorY, frames, durationMs
         .SetFrames(frames);
 end
 
----@param points FlightPoint[]
+---@param points Coordinate[]
 ---@return number
 function GetSpyPlanePathLength(points)
     local length = 0;
@@ -134,7 +134,7 @@ end
 ---Animates the plane through an ordered list of points reorienting to follow the path.
 ---The shape is rebuilt and rotated fresh for every frame
 ---@param visual Visual
----@param points FlightPoint[] # At least 2, in travel order
+---@param points Coordinate[] # At least 2, in travel order
 ---@param bodyColor string? # "#RRGGBB"
 function AnimateSpyPlaneAlongPoints(visual, points, bodyColor)
     local anchorX, anchorY = points[1].X, points[1].Y;

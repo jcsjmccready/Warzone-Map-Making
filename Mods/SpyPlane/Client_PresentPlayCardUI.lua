@@ -567,7 +567,7 @@ end
 
 ---Filters out any territory in territoryIDs whose centerpoint is closer than minDistance to point.
 ---@param territoryIDs TerritoryID[]
----@param point FlightPoint
+---@param point Coordinate
 ---@param minDistance number
 ---@return TerritoryID[]
 function FilterSpyPlaneTerritoriesWithinMinDistance(territoryIDs, point, minDistance)

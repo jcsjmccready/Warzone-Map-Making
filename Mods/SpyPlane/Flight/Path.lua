@@ -13,14 +13,14 @@ Flight.PathType = {
 	Loop = "Loop",
 };
 
----@class FlightPoint
+---@class Coordinate
 ---@field X number
 ---@field Y number
 
 ---@class FlightPath
 ---@field Type FlightPathType
 ---@field TotalLength number # Total arc length of the path, in map units
----@field Waypoints FlightPoint[] | nil # Polyline only - at least 2 points, in travel order
+---@field Waypoints Coordinate[] | nil # Polyline only - at least 2 points, in travel order
 ---@field CumulativeLengths number[] | nil # Polyline only - CumulativeLengths[i] is the distance from Waypoints[1] to Waypoints[i]
 ---@field CenterX number | nil # Loop only
 ---@field CenterY number | nil # Loop only
@@ -42,10 +42,10 @@ end
 
 ---@param path FlightPath # Type == Polyline
 ---@param distance number
----@return FlightPoint
+---@return Coordinate
 local function PolylinePointAt(path, distance)
 	distance = ClampDistance(path, distance);
-	local waypoints = path.Waypoints --[[@as FlightPoint[] ]];
+	local waypoints = path.Waypoints --[[@as Coordinate[] ]];
 	local cumulativeLengths = path.CumulativeLengths --[[@as number[] ]];
 
 	for i = 2, #waypoints do
@@ -63,7 +63,7 @@ end
 
 ---@param path FlightPath # Type == Loop
 ---@param distance number
----@return FlightPoint
+---@return Coordinate
 local function LoopPointAt(path, distance)
 	distance = ClampDistance(path, distance);
 	local angle = (path.StartAngleRadians or 0) + (path.Direction or 1) * (distance / (path.Radius --[[@as number]]));
@@ -76,10 +76,10 @@ end
 ---@param path FlightPath # Type == Polyline
 ---@param distanceA number # Already clamped to [0, path.TotalLength]
 ---@param distanceB number # Already clamped to [0, path.TotalLength], >= distanceA
----@return FlightPoint[]
+---@return Coordinate[]
 local function PolylinePointsBetween(path, distanceA, distanceB)
 	local cumulativeLengths = path.CumulativeLengths --[[@as number[] ]];
-	local waypoints = path.Waypoints --[[@as FlightPoint[] ]];
+	local waypoints = path.Waypoints --[[@as Coordinate[] ]];
 
 	local points = { PolylinePointAt(path, distanceA) };
 
@@ -97,7 +97,7 @@ end
 ---@param path FlightPath # Type == Loop
 ---@param distanceA number # Already clamped to [0, path.TotalLength]
 ---@param distanceB number # Already clamped to [0, path.TotalLength], >= distanceA
----@return FlightPoint[]
+---@return Coordinate[]
 local function LoopPointsBetween(path, distanceA, distanceB)
 	local span = distanceB - distanceA;
 	local angleSpan = span / (path.Radius --[[@as number]]);
@@ -111,7 +111,7 @@ local function LoopPointsBetween(path, distanceA, distanceB)
 end
 
 ---Builds a straight multi-waypoint path (A->B->C->D, or just A->B).
----@param waypoints FlightPoint[] # At least 2 points, in travel order
+---@param waypoints Coordinate[] # At least 2 points, in travel order
 ---@return FlightPath
 function Flight.NewPolylinePath(waypoints)
 	local cumulativeLengths = { [1] = 0 };
@@ -183,7 +183,7 @@ function Flight.Clamp(path, maxLength)
 			table.insert(cumulativeLengths, maxLength);
 			break;
 		end
-		table.insert(waypoints, (path.Waypoints --[[@as FlightPoint[] ]])[i]);
+		table.insert(waypoints, (path.Waypoints --[[@as Coordinate[] ]])[i]);
 		table.insert(cumulativeLengths, cumulativeLength);
 	end
 
@@ -199,7 +199,7 @@ end
 ---Returns the single point at the given distance along path.
 ---@param path FlightPath
 ---@param distance number
----@return FlightPoint
+---@return Coordinate
 function Flight.PointAt(path, distance)
 	if (path.Type == Flight.PathType.Loop) then
 		return LoopPointAt(path, distance);
@@ -213,7 +213,7 @@ end
 ---@param path FlightPath
 ---@param distanceA number
 ---@param distanceB number # >= distanceA
----@return FlightPoint[]
+---@return Coordinate[]
 function Flight.PointsBetween(path, distanceA, distanceB)
 	distanceA = ClampDistance(path, distanceA);
 	distanceB = ClampDistance(path, distanceB);

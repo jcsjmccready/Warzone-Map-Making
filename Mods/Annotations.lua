@@ -26,6 +26,8 @@
 ---@field SendGameCustomMessage fun(waitText: string, payload: table, callback: fun(t: table)) # Used to send updates to the server. Note that it is limited to 5 calls every 5 seconds
 ---@field HighlightTerritories fun(array: TerritoryID[]) # Used to highlight territories on the map, pass the territoryIDs in an array
 ---@field CreateLocatorCircle fun(XCoordinate: number, YCoordinate: number) # Pass the X and Y coordinate to create a locater circle on that location
+---@field MapWidth number # The width of the map. Client only
+---@field MapHeight number # The height of the map. Client only
 
 ---@class GameServerHook: Game # The root component that is passed to every Server hook
 ---@field ServerGame ServerGame # The ServerGame object
