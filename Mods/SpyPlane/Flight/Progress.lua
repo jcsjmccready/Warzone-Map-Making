@@ -14,7 +14,7 @@ require("Flight.Path");
 ---@field DistanceCovered number # Starts at 0
 
 ---@class FlightStepResult
----@field Points FlightPoint[] # Points covering the step just taken (feed into Flight.GetTerritoriesNearPoints)
+---@field Points Coordinate[] # Points covering the step just taken (feed into Flight.GetTerritoriesNearPoints)
 ---@field IsComplete boolean # True once DistanceCovered has reached Path.TotalLength
 
 --summing a non-exact StepDistance across several Advance calls can leave DistanceCovered a hair under TotalLength

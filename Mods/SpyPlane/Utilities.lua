@@ -35,7 +35,7 @@ function ArePlayersFriendly(game, playerAID, playerBID)
 end
 
 ---Encodes points as "x1,y1,x2,y2,..." for GameOrderCustom.Payload to be as compact as possible
----@param points FlightPoint[]
+---@param points Coordinate[]
 ---@return string
 function EncodeSpyPlanePoints(points)
 	local parts = {};
@@ -48,7 +48,7 @@ end
 
 ---Decodes a payload written by EncodeSpyPlanePoints back into points.
 ---@param payload string
----@return FlightPoint[]
+---@return Coordinate[]
 function DecodeSpyPlanePoints(payload)
 	local parts = split(payload, ",");
 	local points = {};

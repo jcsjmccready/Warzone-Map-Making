@@ -59,13 +59,14 @@ local SPY_PLANE_HIT_SAMPLE_SPACING = 20; -- map units between checks of which te
 ---Earliest distance along points at which the plane flies over a pending Flak Gun shot's area of effect, and that
 ---shot, or nil, nil. Friendly shots are ignored unless recorded with IncludeFriendlyFire.
 ---@param game GameServerHook
----@param points FlightPoint[]
+---@param points Coordinate[]
 ---@param flightPlayerID PlayerID
 ---@return number | nil hitDistance
 ---@return PendingFlakGunShot | nil hitByShot
 local function FindSpyPlaneFlakGunHit(game, points, flightPlayerID)
 	local shots = (Mod.PrivateGameData --[[@as SpyPlanePrivateGameData]]).PendingFlakGunShotsThisTurn or {};
 
+	local crossings = nil;
 	local earliestHitDistance = nil;
 	local earliestHitShot = nil;
 	for _, shot in ipairs(shots) do
@@ -76,7 +77,11 @@ local function FindSpyPlaneFlakGunHit(game, points, flightPlayerID)
 				areaTerritoryIDs[areaTerritoryID] = true;
 			end
 
-			local hitDistance = Flight.FindEarliestDistanceOverTerritories(game, points, areaTerritoryIDs, SPY_PLANE_HIT_SAMPLE_SPACING);
+			if (crossings == nil) then
+				crossings = Flight.GetTerritoryCrossings(game, points, SPY_PLANE_HIT_SAMPLE_SPACING);
+			end
+
+			local hitDistance = Flight.FindEarliestDistanceOverTerritories(crossings, areaTerritoryIDs);
 			if (hitDistance ~= nil and (earliestHitDistance == nil or hitDistance < earliestHitDistance)) then
 				earliestHitDistance = hitDistance;
 				earliestHitShot = shot;
@@ -140,9 +145,9 @@ end
 local ORDER_PAYLOAD_MAX_CHARS = 1000;
 
 ---Evenly thins points down to at most maxCount entries, always keeping the first and last point.
----@param points FlightPoint[]
+---@param points Coordinate[]
 ---@param maxCount integer
----@return FlightPoint[]
+---@return Coordinate[]
 local function ThinSpyPlanePoints(points, maxCount)
 	if (#points <= maxCount) then return points; end
 
@@ -156,8 +161,8 @@ end
 
 ---Thins points, if needed, so EncodeSpyPlanePoints's result fits within SPY_PLANE_PAYLOAD_MAX_CHARS. Re-checks
 ---after thinning since dropped points don't shrink the encoded length perfectly proportionally.
----@param points FlightPoint[]
----@return FlightPoint[] thinnedPoints
+---@param points Coordinate[]
+---@return Coordinate[] thinnedPoints
 ---@return string payload
 local function FitSpyPlanePointsToPayloadLimit(points)
 	local payload = EncodeSpyPlanePoints(points);
@@ -173,7 +178,7 @@ end
 ---@param flightPlayerID PlayerID
 ---@param extraViewerPlayerID PlayerID | nil
 ---@param message string
----@param points FlightPoint[]
+---@param points Coordinate[]
 ---@param annotations table<TerritoryID, TerritoryAnnotation>
 ---@param coveredTerritories TerritoryID[]
 ---@param addNewOrder fun(order: GameOrder)
