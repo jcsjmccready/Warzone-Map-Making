@@ -44,7 +44,8 @@ function Server_AdvanceTurn_Order(game, order, result, skipThisOrder, addNewOrde
 		local centerTerritoryID = tonumber(ids[1]) or 0;
 		local radius = tonumber(ids[2]) or 1;
 		local direction = tonumber(ids[3]) or 1;
-		SpyPlaneApplication.FlySpyPlaneCircle(game, addNewOrder, order.PlayerID, centerTerritoryID, radius, direction, order.Description);
+		local startPositionIndex = tonumber(ids[4]) or 1;
+		SpyPlaneApplication.FlySpyPlaneCircle(game, addNewOrder, order.PlayerID, centerTerritoryID, radius, direction, startPositionIndex, order.Description);
 	end
 
 	if (order.proxyType == 'GameOrderPlayCardCustom' and startsWith(order.ModData, "FlySpyPlanePath_")) then

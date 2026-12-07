@@ -653,7 +653,7 @@ function ComputeSpyPlaneStepsPreview()
     local path;
     if (SpyPlaneSelectedFlightMode == SpyPlaneFlightMode.Circle) then
         if (SpyPlaneCircleTerritoryID == nil) then return {}; end
-        path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, SpyPlaneCircleRadiusInput.GetValue(), SpyPlaneCircleDirection);
+        path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, SpyPlaneCircleRadiusInput.GetValue(), SpyPlaneCircleDirection, SpyPlaneCircleStartPositionIndex);
     elseif (SpyPlaneSelectedFlightMode == SpyPlaneFlightMode.Path) then
         if (not IsSpyPlanePathSelectionValid()) then return {}; end
         local maxFlightDistance = Mod.Settings.SpyPlaneMaxFlightDistance or 300;
@@ -800,47 +800,65 @@ function SpyPlaneStepsNextClicked()
 end
 
 ----------------------------------------------------------------------------------------------------------------------
--- Circle mode: pick a single center territory, flies a full loop around it - always starting at the top of the
--- loop. Supports whichever flight style (Instant, Distance-based Steps, Segment-based Steps) is configured in the
+-- Circle mode: pick a single center territory, flies a full loop around it from the chosen start position.
+-- Supports whichever flight style (Instant, Distance-based Steps, Segment-based Steps) is configured in the
 -- mod's settings, same as Line mode.
 ----------------------------------------------------------------------------------------------------------------------
 
 ---@param parent UIObject
 ---@param playCard fun(orderListMessage: string, modData: string, turnPhase: EnumTurnPhase, annotations: table<TerritoryID, TerritoryAnnotation>, viewSpot: RectangleVM)
 function Create_SpyPlaneCircleMode_UI(parent, playCard)
-    --reset to the default direction every time Circle mode's content is (re)built
+    --reset to the defaults every time Circle mode's content is (re)built
     SpyPlaneCircleDirection = 1;
+    SpyPlaneCircleStartPositionIndex = 1;
 
     local topRow = UI.CreateHorizontalLayoutGroup(parent).SetFlexibleWidth(1);
-
-    --direction only affects a Steps flight (which territory gets revealed on which turn) - an Instant flight
-    --highlights the full loop regardless of direction, so there's nothing for this button to control there
-    SpyPlaneCircleDirectionBtn = nil;
-    if (Mod.Settings.SpyPlaneFlightStyleInstant ~= true) then
-        SpyPlaneCircleDirectionBtn = UI.CreateButton(topRow)
-            .SetText("Clockwise")
-            .SetColor(BUTTON_COLOURS.LightBlue)
-            .SetOnClick(SpyPlaneCircleDirectionClicked)
-            .SetFlexibleWidth(0.5);
-    end
 
     SpyPlaneCircleTerritoryBtn = UI.CreateButton(topRow)
         .SetText("Select Territory")
         .SetOnClick(SpyPlaneCircleTerritoryClicked)
-        .SetFlexibleWidth(SpyPlaneCircleDirectionBtn ~= nil and 0.5 or 1);
+        .SetFlexibleWidth(0.5);
+
+    SpyPlaneCircleDirectionBtn = UI.CreateButton(topRow)
+        .SetText("Clockwise")
+        .SetColor(BUTTON_COLOURS.LightBlue)
+        .SetOnClick(SpyPlaneCircleDirectionClicked)
+        .SetFlexibleWidth(0.5);
 
     SpyPlaneCircleInstructionLabel = UI.CreateLabel(parent).SetText("");
 
     --Territory snapshots (the actual shape of the selected territory) don't exist in app versions below
     --SNAPSHOT_AND_ICON_MIN_VERSION, so only the name label still works there
     local displayRow = UI.CreateHorizontalLayoutGroup(parent).SetFlexibleWidth(1);
-    local circleColumn = UI.CreateVerticalLayoutGroup(displayRow).SetPreferredWidth(120).SetFlexibleWidth(1).SetCenter(true);
+    local circleColumn = UI.CreateVerticalLayoutGroup(displayRow)
+        .SetPreferredWidth(120)
+        .SetFlexibleWidth(0.5)
+        .SetCenter(true);
     SpyPlaneCircleTerritorySnapshot = nil;
     SpyPlaneCircleTerritorySnapshotVert = nil;
     if (WL.IsVersionOrHigher(SNAPSHOT_AND_ICON_MIN_VERSION)) then
         SpyPlaneCircleTerritorySnapshotVert = UI.CreateVerticalLayoutGroup(circleColumn).SetCenter(true).SetPreferredHeight(60); --fixed height so the row doesn't resize when the snapshot appears
     end
     SpyPlaneCircleTerritoryNameLabel = UI.CreateLabel(circleColumn).SetText(" ").SetAlignment(WL.TextAlignmentOptions.Center);
+
+    local startPositionColumn = UI.CreateVerticalLayoutGroup(displayRow)
+        .SetFlexibleWidth(0.5)
+        .SetCenter(true);
+    SpyPlaneCircleStartPositionBtn = UI.CreateButton(startPositionColumn)
+        .SetIcon(SPY_PLANE_CIRCLE_START_POSITIONS[SpyPlaneCircleStartPositionIndex].Icon)
+        .SetText("")
+        .SetColor(BUTTON_COLOURS.LightBlue)
+        .SetIconPreferredWidth(55)
+        .SetIconPreferredHeight(55)
+        .SetOnClick(SpyPlaneCircleStartPositionClicked)
+        .SetPreferredWidth(60)
+        .SetPreferredHeight(60)
+        .SetFlexibleWidth(0);
+
+    UI.CreateLabel(startPositionColumn)
+        .SetText("Starting Position")
+        .SetColor(GRAY_COLOURS.TextDarker)
+        .SetAlignment(WL.TextAlignmentOptions.Center);
 
     local radiusRow = UI.CreateHorizontalLayoutGroup(parent).SetFlexibleWidth(1);
     UI.CreateLabel(radiusRow).SetText("Radius").SetPreferredWidth(80);
@@ -883,7 +901,7 @@ function SpyPlaneSendCircleModeClicked(playCard)
     local centerTd = Game.Map.Territories[SpyPlaneCircleTerritoryID];
     local radius = SpyPlaneCircleRadiusInput.GetValue();
     local jumpToSpot = WL.RectangleVM.Create(centerTd.MiddlePointX - radius, centerTd.MiddlePointY - radius, centerTd.MiddlePointX + radius, centerTd.MiddlePointY + radius);
-    local modData = "FlySpyPlaneCircle_" .. SpyPlaneCircleTerritoryID .. "_" .. radius .. "_" .. SpyPlaneCircleDirection;
+    local modData = "FlySpyPlaneCircle_" .. SpyPlaneCircleTerritoryID .. "_" .. radius .. "_" .. SpyPlaneCircleDirection .. "_" .. SpyPlaneCircleStartPositionIndex;
     local message = "Flies a Spy Plane in a circle around " .. SpyPlaneCircleTerritoryName;
 
     if (playCard(message, modData, WL.TurnPhase.SpyingCards, {}, jumpToSpot)) then
@@ -920,9 +938,8 @@ function SpyPlaneCircleTerritoryClicked()
     if (SpyPlaneStepsModeBtn ~= nil) then
         SpyPlaneStepsModeBtn.SetInteractable(false);
     end
-    if (SpyPlaneCircleDirectionBtn ~= nil) then
-        SpyPlaneCircleDirectionBtn.SetInteractable(false);
-    end
+    SpyPlaneCircleDirectionBtn.SetInteractable(false);
+    SpyPlaneCircleStartPositionBtn.SetInteractable(false);
 
     if (SpyPlaneCircleTerritoryID ~= nil) then
         --a selection already exists, so leave the button clickable - pressing it again cancels the pending pick
@@ -942,9 +959,8 @@ function SpyPlaneCircleKeepSelectionClicked()
     SpyPlaneCirclePlayCardBtn.SetInteractable(SpyPlaneCircleTerritoryID ~= nil);
     SpyPlaneCircleRadiusInput.SetInteractable(true);
     SpyPlaneCircleRefreshBtn.SetInteractable(true);
-    if (SpyPlaneCircleDirectionBtn ~= nil) then
-        SpyPlaneCircleDirectionBtn.SetInteractable(true);
-    end
+    SpyPlaneCircleDirectionBtn.SetInteractable(true);
+    SpyPlaneCircleStartPositionBtn.SetInteractable(true);
     UpdateSpyPlaneStepsPreviewAvailability();
 end
 
@@ -956,9 +972,8 @@ function SpyPlaneCircleTerritoryHandleClick(terrDetails)
     SpyPlaneCircleTerritoryBtn.SetText("Select Territory").SetOnClick(SpyPlaneCircleTerritoryClicked).SetInteractable(true);
     SpyPlaneCircleRadiusInput.SetInteractable(true);
     SpyPlaneCircleRefreshBtn.SetInteractable(true);
-    if (SpyPlaneCircleDirectionBtn ~= nil) then
-        SpyPlaneCircleDirectionBtn.SetInteractable(true);
-    end
+    SpyPlaneCircleDirectionBtn.SetInteractable(true);
+    SpyPlaneCircleStartPositionBtn.SetInteractable(true);
 
     if (terrDetails == nil) then
         --The click request was cancelled - keep whatever selection already existed (there's nothing to replace it with)
@@ -992,7 +1007,7 @@ end
 function UpdateSpyPlaneCirclePlayCardButtonText()
     local stepCountSuffix = "";
     if (SpyPlaneCircleTerritoryID ~= nil) then
-        local path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, SpyPlaneCircleRadiusInput.GetValue(), SpyPlaneCircleDirection);
+        local path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, SpyPlaneCircleRadiusInput.GetValue(), SpyPlaneCircleDirection, SpyPlaneCircleStartPositionIndex);
         stepCountSuffix = GetSpyPlaneStepCountSuffix(path.TotalLength);
     end
 
@@ -1014,6 +1029,21 @@ function SpyPlaneCircleDirectionClicked()
     UpdateSpyPlaneStepsPreviewAvailability();
 end
 
+---Moves the start position one step around the loop in the current direction, and highlights where the plane starts.
+function SpyPlaneCircleStartPositionClicked()
+    local positionCount = #SPY_PLANE_CIRCLE_START_POSITIONS;
+    SpyPlaneCircleStartPositionIndex = (SpyPlaneCircleStartPositionIndex - 1 + SpyPlaneCircleDirection) % positionCount + 1;
+    SpyPlaneCircleStartPositionBtn.SetIcon(SPY_PLANE_CIRCLE_START_POSITIONS[SpyPlaneCircleStartPositionIndex].Icon);
+
+    UpdateSpyPlaneStepsPreviewAvailability();
+    UpdateSpyPlaneCirclePlayCardButtonText();
+
+    if (SpyPlaneCircleTerritoryID == nil) then return; end
+    local path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, SpyPlaneCircleRadiusInput.GetValue(), SpyPlaneCircleDirection, SpyPlaneCircleStartPositionIndex);
+    local startPoint = Flight.PointAt(path, 0);
+    Game.HighlightTerritories({ Flight.FindNearestTerritory(Game, startPoint.X, startPoint.Y) });
+end
+
 ---The largest radius the loop can be: Maximum Flight Distance is treated as the loop's total circumference, so
 ---this is the radius at which the loop's circumference exactly equals it.
 ---@return number
@@ -1022,15 +1052,15 @@ function GetSpyPlaneMaxCircleRadius()
     return maxFlightDistance / (2 * math.pi);
 end
 
----Builds the loop FlightPath for Circle mode - always starts at the top of the loop (angle -pi/2, since map Y
----increases downward), in whichever direction the player picked.
+---Builds the loop FlightPath for Circle mode.
 ---@param centerTerritoryID TerritoryID
 ---@param radius number
 ---@param direction number # +1 (Clockwise) or -1 (Anticlockwise)
+---@param startPositionIndex integer # Index into SPY_PLANE_CIRCLE_START_POSITIONS
 ---@return FlightPath
-function BuildSpyPlaneCirclePath(centerTerritoryID, radius, direction)
+function BuildSpyPlaneCirclePath(centerTerritoryID, radius, direction, startPositionIndex)
     local centerTd = Game.Map.Territories[centerTerritoryID];
-    return Flight.NewLoopPath(centerTd.MiddlePointX, centerTd.MiddlePointY, radius, -math.pi / 2, direction);
+    return Flight.NewLoopPath(centerTd.MiddlePointX, centerTd.MiddlePointY, radius, GetSpyPlaneCircleStartAngle(startPositionIndex), direction);
 end
 
 ---Highlights the territories within Inclusion Generosity of the full loop (at the player's chosen radius and
@@ -1042,7 +1072,7 @@ function UpdateSpyPlaneCircleHighlight()
     end
 
     local inclusionGenerosity = Mod.Settings.SpyPlaneInclusionGenerosity or 50;
-    local path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, SpyPlaneCircleRadiusInput.GetValue(), SpyPlaneCircleDirection);
+    local path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, SpyPlaneCircleRadiusInput.GetValue(), SpyPlaneCircleDirection, SpyPlaneCircleStartPositionIndex);
     local coveredTerritories = Flight.GetTerritoriesAlongPath(Game, path, inclusionGenerosity);
     Game.HighlightTerritories(coveredTerritories);
 end

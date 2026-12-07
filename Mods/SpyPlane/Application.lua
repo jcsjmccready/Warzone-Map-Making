@@ -304,18 +304,19 @@ end
 ---@param centerTerritoryID TerritoryID
 ---@param radius number
 ---@param direction number # +1 (Clockwise) or -1 (Anticlockwise)
+---@param startPositionIndex integer # Index into SPY_PLANE_CIRCLE_START_POSITIONS
 ---@param message string # Shown in the order list for the resulting event
-function SpyPlaneApplication.FlySpyPlaneCircle(game, addNewOrder, playerID, centerTerritoryID, radius, direction, message)
+function SpyPlaneApplication.FlySpyPlaneCircle(game, addNewOrder, playerID, centerTerritoryID, radius, direction, startPositionIndex, message)
 	local maxFlightDistance = Mod.Settings.SpyPlaneMaxFlightDistance or 300;
 	local inclusionGenerosity = Mod.Settings.SpyPlaneInclusionGenerosity or 50;
 	local maxRadius = maxFlightDistance / (2 * math.pi);
 	radius = math.max(1, math.min(radius, maxRadius));
+	if (SPY_PLANE_CIRCLE_START_POSITIONS[startPositionIndex] == nil) then startPositionIndex = 1; end
 
 	local centerTd = game.Map.Territories[centerTerritoryID];
 	local isSteps = Mod.Settings.SpyPlaneFlightStyleSteps;
 
-	--always starts at the top of the loop (angle -pi/2, since map Y increases downward)
-	local path = Flight.NewLoopPath(centerTd.MiddlePointX, centerTd.MiddlePointY, radius, -math.pi / 2, direction);
+	local path = Flight.NewLoopPath(centerTd.MiddlePointX, centerTd.MiddlePointY, radius, GetSpyPlaneCircleStartAngle(startPositionIndex), direction);
 
 	if (Mod.Settings.SpyPlaneFlightStyleInstant) then
 		local pathPoints = Flight.PointsBetween(path, 0, path.TotalLength);

@@ -58,6 +58,30 @@ function DecodeSpyPlanePoints(payload)
 	return points;
 end
 
+---@class SpyPlaneCircleStartPosition
+---@field Name string
+---@field Icon string # UIImages filename
+
+---Where a Circle flight starts on its loop, in clockwise order from North.
+---@type SpyPlaneCircleStartPosition[]
+SPY_PLANE_CIRCLE_START_POSITIONS = {
+	{ Name = "North", Icon = "North.png" },
+	{ Name = "North East", Icon = "NorthEast.png" },
+	{ Name = "East", Icon = "East.png" },
+	{ Name = "South East", Icon = "SouthEast.png" },
+	{ Name = "South", Icon = "South.png" },
+	{ Name = "South West", Icon = "SouthWest.png" },
+	{ Name = "West", Icon = "West.png" },
+	{ Name = "North West", Icon = "NorthWest.png" },
+};
+
+---Loop angle of a SPY_PLANE_CIRCLE_START_POSITIONS index (map Y increases downward, so North is -pi/2).
+---@param startPositionIndex integer
+---@return number
+function GetSpyPlaneCircleStartAngle(startPositionIndex)
+	return -math.pi / 2 + (startPositionIndex - 1) * (2 * math.pi / #SPY_PLANE_CIRCLE_START_POSITIONS);
+end
+
 function GetTerritoriesWithinDistance (game, targetTerritoryID, intMaxDistance)
     local arrTerrProcessed = {}; --list of terrs already processed
     local arrTerrResults = {}; --resultant list of terrs within specified distance
