@@ -11,6 +11,19 @@ SpyPlaneFlightMode = {
     Path = "Path",
 };
 
+SPY_PLANE_DIALOG_WIDTH = 405;
+
+---@class SpyPlaneDialogHeights
+---@field WithoutSteps number
+---@field WithSteps number # While the step preview row is shown
+
+---@type table<SpyPlaneFlightMode, SpyPlaneDialogHeights>
+SPY_PLANE_DIALOG_HEIGHTS = {
+    [SpyPlaneFlightMode.Line] = { WithoutSteps = 320, WithSteps = 345 },
+    [SpyPlaneFlightMode.Circle] = { WithoutSteps = 365, WithSteps = 390 },
+    [SpyPlaneFlightMode.Path] = { WithoutSteps = 365, WithSteps = 390 },
+};
+
 ---Client_PresentPlayCardUI hook
 ---@param game GameClientHook
 ---@param cardInstance CardInstance # Read-only data about the card that the player is attempting to play
@@ -63,7 +76,7 @@ function Present_SpyPlanePlayCardUI(game, playCard, closeCardsDialog)
     game.CreateDialog(function(rootParent, setMaxSize, setScrollable, game, close)
         Close = close;
         SpyPlanePlayCard = playCard;
-        setMaxSize(400, 360);
+        SpyPlaneSetDialogMaxSize = setMaxSize;
         local vert = UI.CreateVerticalLayoutGroup(rootParent).SetFlexibleWidth(1); --set flexible width so things don't jump around while we change InstructionLabel
         local mainRow = UI.CreateHorizontalLayoutGroup(vert).SetFlexibleWidth(1);
         SpyPlaneDialogVert = mainRow;
@@ -125,7 +138,7 @@ function Present_SpyPlanePlayCardUI(game, playCard, closeCardsDialog)
                     .SetText("?")
                     .SetOnClick(SpyPlaneStepsModeClicked)
                     .SetPreferredWidth(40)
-                    .SetPreferredHeight(40)
+                    .SetPreferredHeight(30)
                     .SetFlexibleWidth(0);
             end
         end
@@ -162,6 +175,15 @@ function CreateSpyPlaneModeUI(parent, playCard)
     else
         Create_SpyPlaneLineMode_UI(parent, playCard);
     end
+
+    UpdateSpyPlaneDialogSize();
+end
+
+---Sizes the dialog for the current mode and whether the step preview row is shown.
+function UpdateSpyPlaneDialogSize()
+    local dialogHeights = SPY_PLANE_DIALOG_HEIGHTS[SpyPlaneSelectedFlightMode];
+    local height = SpyPlaneStepsRowShown and dialogHeights.WithSteps or dialogHeights.WithoutSteps;
+    SpyPlaneSetDialogMaxSize(SPY_PLANE_DIALOG_WIDTH, height);
 end
 
 ---Destroys whichever mode's content is currently built and rebuilds the newly-selected one in its place - the
@@ -653,7 +675,7 @@ function ComputeSpyPlaneStepsPreview()
     local path;
     if (SpyPlaneSelectedFlightMode == SpyPlaneFlightMode.Circle) then
         if (SpyPlaneCircleTerritoryID == nil) then return {}; end
-        path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, SpyPlaneCircleRadiusInput.GetValue(), SpyPlaneCircleDirection, SpyPlaneCircleStartPositionIndex);
+        path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, GetSpyPlaneCircleRadius(), SpyPlaneCircleDirection, SpyPlaneCircleStartPositionIndex);
     elseif (SpyPlaneSelectedFlightMode == SpyPlaneFlightMode.Path) then
         if (not IsSpyPlanePathSelectionValid()) then return {}; end
         local maxFlightDistance = Mod.Settings.SpyPlaneMaxFlightDistance or 300;
@@ -731,6 +753,7 @@ function RefreshSpyPlaneStepsPreview()
         --nothing to preview (e.g. a degenerate 0-length path) - close the row rather than show an empty one
         SpyPlaneStepsRowShown = false;
         RebuildSpyPlaneStepsRow();
+        UpdateSpyPlaneDialogSize();
         UpdateSpyPlaneSelectedModeHighlight();
         return;
     end
@@ -760,6 +783,7 @@ function UpdateSpyPlaneStepsPreviewAvailability()
     if (not selectionValid and SpyPlaneStepsRowShown) then
         SpyPlaneStepsRowShown = false;
         RebuildSpyPlaneStepsRow();
+        UpdateSpyPlaneDialogSize();
     end
 
     RefreshSpyPlaneStepsPreview();
@@ -770,6 +794,7 @@ function SpyPlaneStepsModeClicked()
     SpyPlaneStepsRowShown = not SpyPlaneStepsRowShown;
     RebuildSpyPlaneStepsRow();
     RefreshSpyPlaneStepsPreview();
+    UpdateSpyPlaneDialogSize();
 
     if (not SpyPlaneStepsRowShown) then
         UpdateSpyPlaneSelectedModeHighlight();
@@ -817,12 +842,16 @@ function Create_SpyPlaneCircleMode_UI(parent, playCard)
     SpyPlaneCircleTerritoryBtn = UI.CreateButton(topRow)
         .SetText("Select Territory")
         .SetOnClick(SpyPlaneCircleTerritoryClicked)
+        .SetPreferredWidth(150)
+        .SetPreferredHeight(30) --fixed so a stale wrapped-text measurement can't make it two lines tall
         .SetFlexibleWidth(0.5);
 
     SpyPlaneCircleDirectionBtn = UI.CreateButton(topRow)
         .SetText("Clockwise")
         .SetColor(BUTTON_COLOURS.LightBlue)
         .SetOnClick(SpyPlaneCircleDirectionClicked)
+        .SetPreferredWidth(150)
+        .SetPreferredHeight(30)
         .SetFlexibleWidth(0.5);
 
     SpyPlaneCircleInstructionLabel = UI.CreateLabel(parent).SetText("");
@@ -864,7 +893,7 @@ function Create_SpyPlaneCircleMode_UI(parent, playCard)
     UI.CreateLabel(radiusRow).SetText("Radius").SetPreferredWidth(80);
     local maxRadius = math.floor(GetSpyPlaneMaxCircleRadius());
     SpyPlaneCircleRadiusInput = UI.CreateNumberInputField(radiusRow)
-        .SetSliderMinValue(1)
+        .SetSliderMinValue(SPY_PLANE_MIN_CIRCLE_RADIUS)
         .SetSliderMaxValue(maxRadius)
         .SetValue(maxRadius)
         .SetFlexibleWidth(1);
@@ -899,7 +928,7 @@ function SpyPlaneSendCircleModeClicked(playCard)
     end
 
     local centerTd = Game.Map.Territories[SpyPlaneCircleTerritoryID];
-    local radius = SpyPlaneCircleRadiusInput.GetValue();
+    local radius = GetSpyPlaneCircleRadius();
     local jumpToSpot = WL.RectangleVM.Create(centerTd.MiddlePointX - radius, centerTd.MiddlePointY - radius, centerTd.MiddlePointX + radius, centerTd.MiddlePointY + radius);
     local modData = "FlySpyPlaneCircle_" .. SpyPlaneCircleTerritoryID .. "_" .. radius .. "_" .. SpyPlaneCircleDirection .. "_" .. SpyPlaneCircleStartPositionIndex;
     local message = "Flies a Spy Plane in a circle around " .. SpyPlaneCircleTerritoryName;
@@ -1007,7 +1036,7 @@ end
 function UpdateSpyPlaneCirclePlayCardButtonText()
     local stepCountSuffix = "";
     if (SpyPlaneCircleTerritoryID ~= nil) then
-        local path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, SpyPlaneCircleRadiusInput.GetValue(), SpyPlaneCircleDirection, SpyPlaneCircleStartPositionIndex);
+        local path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, GetSpyPlaneCircleRadius(), SpyPlaneCircleDirection, SpyPlaneCircleStartPositionIndex);
         stepCountSuffix = GetSpyPlaneStepCountSuffix(path.TotalLength);
     end
 
@@ -1039,7 +1068,7 @@ function SpyPlaneCircleStartPositionClicked()
     UpdateSpyPlaneCirclePlayCardButtonText();
 
     if (SpyPlaneCircleTerritoryID == nil) then return; end
-    local path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, SpyPlaneCircleRadiusInput.GetValue(), SpyPlaneCircleDirection, SpyPlaneCircleStartPositionIndex);
+    local path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, GetSpyPlaneCircleRadius(), SpyPlaneCircleDirection, SpyPlaneCircleStartPositionIndex);
     local startPoint = Flight.PointAt(path, 0);
     Game.HighlightTerritories({ Flight.FindNearestTerritory(Game, startPoint.X, startPoint.Y) });
 end
@@ -1050,6 +1079,12 @@ end
 function GetSpyPlaneMaxCircleRadius()
     local maxFlightDistance = Mod.Settings.SpyPlaneMaxFlightDistance or 300;
     return maxFlightDistance / (2 * math.pi);
+end
+
+---The radius input's value, clamped to the allowed range.
+---@return number
+function GetSpyPlaneCircleRadius()
+    return math.max(SPY_PLANE_MIN_CIRCLE_RADIUS, math.min(SpyPlaneCircleRadiusInput.GetValue(), GetSpyPlaneMaxCircleRadius()));
 end
 
 ---Builds the loop FlightPath for Circle mode.
@@ -1072,7 +1107,7 @@ function UpdateSpyPlaneCircleHighlight()
     end
 
     local inclusionGenerosity = Mod.Settings.SpyPlaneInclusionGenerosity or 50;
-    local path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, SpyPlaneCircleRadiusInput.GetValue(), SpyPlaneCircleDirection, SpyPlaneCircleStartPositionIndex);
+    local path = BuildSpyPlaneCirclePath(SpyPlaneCircleTerritoryID, GetSpyPlaneCircleRadius(), SpyPlaneCircleDirection, SpyPlaneCircleStartPositionIndex);
     local coveredTerritories = Flight.GetTerritoriesAlongPath(Game, path, inclusionGenerosity);
     Game.HighlightTerritories(coveredTerritories);
 end

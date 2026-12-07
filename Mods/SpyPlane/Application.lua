@@ -310,7 +310,7 @@ function SpyPlaneApplication.FlySpyPlaneCircle(game, addNewOrder, playerID, cent
 	local maxFlightDistance = Mod.Settings.SpyPlaneMaxFlightDistance or 300;
 	local inclusionGenerosity = Mod.Settings.SpyPlaneInclusionGenerosity or 50;
 	local maxRadius = maxFlightDistance / (2 * math.pi);
-	radius = math.max(1, math.min(radius, maxRadius));
+	radius = math.max(SPY_PLANE_MIN_CIRCLE_RADIUS, math.min(radius, maxRadius));
 	if (SPY_PLANE_CIRCLE_START_POSITIONS[startPositionIndex] == nil) then startPositionIndex = 1; end
 
 	local centerTd = game.Map.Territories[centerTerritoryID];

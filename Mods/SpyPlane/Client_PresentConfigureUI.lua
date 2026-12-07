@@ -11,6 +11,19 @@ function Create_UI_Controls(rootParent)
     Create_SpyPlaneCard_SubOptions_UI(mainModUI);
 end
 
+---Adds a square "?" button to parent that alerts tooltipText when clicked.
+---@param parent UIObject
+---@param tooltipText string
+function CreateTooltipButton(parent, tooltipText)
+    UI.CreateButton(parent)
+        .SetText("?")
+        .SetColor(BUTTON_COLOURS.Blue)
+        .SetOnClick(function() UI.Alert(tooltipText); end)
+        .SetPreferredWidth(30)
+        .SetPreferredHeight(30)
+        .SetFlexibleWidth(0);
+end
+
 function Create_SpyPlaneCard_SubOptions_UI(rootParent)
     local spyPlaneCardVHeading = UI.CreateVerticalLayoutGroup(rootParent);
     UI.CreateLabel(spyPlaneCardVHeading).SetText("Card Pieces:").SetColor(SUBHEADING_COLOUR);
@@ -49,7 +62,9 @@ function Create_SpyPlaneCard_SubOptions_UI(rootParent)
     UI.CreateLabel(spyPlaneCardVHeading).SetText('Mod Behaviour:').SetColor(SUBHEADING_COLOUR);
 
     local horz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
-    UI.CreateLabel(horz).SetText('Chance (0 to 1) spy plane leaves a shadow over enemy territories').SetPreferredWidth(290);
+    CreateTooltipButton(horz, "'Plane Shadow' Custom structures are placed on enemy territories to indicate they have been revealed by the spy plane.\nThe shadow disappears after one turn.");
+
+    UI.CreateLabel(horz).SetText('% chance spy plane is visible to enemies').SetPreferredWidth(260);
     spyPlaneShadowChance = UI.CreateNumberInputField(horz)
         .SetWholeNumbers(false)
         .SetSliderMinValue(0)
@@ -57,28 +72,31 @@ function Create_SpyPlaneCard_SubOptions_UI(rootParent)
         .SetValue(Mod.Settings.SpyPlaneShadowChance or 0.5);
 
     local horz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
-    UI.CreateLabel(horz).SetText('Maximum flight distance').SetPreferredWidth(290);
+
+    CreateTooltipButton(horz, "Maps currently support dimensions up to 3500 x 2500");
+
+    UI.CreateLabel(horz).SetText('Maximum flight distance').SetPreferredWidth(260);
     spyPlaneMaxFlightDistance = UI.CreateNumberInputField(horz)
         .SetSliderMinValue(200)
         .SetSliderMaxValue(2000)
         .SetValue(Mod.Settings.SpyPlaneMaxFlightDistance or 300);
 
     local horz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
-    UI.CreateLabel(horz).SetText('Inclusion generosity').SetPreferredWidth(290);
+
+    CreateTooltipButton(horz, "In the same units as maximum flight distance.\nTerritories are included based on the distance from their centerpoint to the path of the plane.\nExperiment with how this number feels for your chosen map.");
+
+    UI.CreateLabel(horz).SetText('Territory inclusion generosity').SetPreferredWidth(260);
     spyPlaneInclusionGenerosity = UI.CreateNumberInputField(horz)
         .SetSliderMinValue(25)
         .SetSliderMaxValue(300)
         .SetValue(Mod.Settings.SpyPlaneInclusionGenerosity or 50);
-
-    local horz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
-    UI.CreateLabel(horz)
-    .SetText('Territories are included based on the distance from their centerpoint to the path of the plane. Experiment with how this number feels for your chosen map.').SetColor(BUTTON_COLOURS.DarkGray);
 
     UI.CreateEmpty(spyPlaneCardVHeading).SetPreferredHeight(10);
 
     UI.CreateLabel(spyPlaneCardVHeading).SetText('Flight Styles:').SetColor(SUBHEADING_COLOUR);
 
     local lineFlightHorz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
+    CreateTooltipButton(lineFlightHorz, "Flies directly between two territories (A-B)");
 
     spyPlaneEnableLineFlight = UI.CreateCheckBox(lineFlightHorz)
         .SetText('Enable Line flight (')
@@ -92,11 +110,6 @@ function Create_SpyPlaneCard_SubOptions_UI(rootParent)
     UI.CreateLabel(lineFlightHorz)
         .SetText(')');
 
-    local horz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
-    UI.CreateLabel(horz)
-        .SetText('Flies directly between two territories (A-B)')
-        .SetColor(BUTTON_COLOURS.DarkGray);
-
     local spyPlaneMinDistanceBetweenPointsHeading = UI.CreateVerticalLayoutGroup(spyPlaneCardVHeading);
     if (spyPlaneEnableLineFlight.GetIsChecked()) then
         Create_SpyPlaneMinDistanceBetweenPoints_UI(spyPlaneMinDistanceBetweenPointsHeading);
@@ -109,6 +122,7 @@ function Create_SpyPlaneCard_SubOptions_UI(rootParent)
     end);
 
     local circleFlightHorz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
+    CreateTooltipButton(circleFlightHorz, "Flies in a circle around a selected territory.\nThe maximum allowed radius is determined by the maximum flight distance");
 
     spyPlaneEnableCircleFlight = UI.CreateCheckBox(circleFlightHorz)
         .SetText('Enable Circle flight (')
@@ -121,11 +135,6 @@ function Create_SpyPlaneCard_SubOptions_UI(rootParent)
         
     UI.CreateLabel(circleFlightHorz)
         .SetText(')');
-
-    local horz = UI.CreateHorizontalLayoutGroup(spyPlaneCardVHeading);
-    UI.CreateLabel(horz)
-        .SetText('Flies in a circle around a selected territory, starting from the top')
-        .SetColor(BUTTON_COLOURS.DarkGray);
 
     -- spyPlaneEnablePathFlight = UI.CreateCheckBox(spyPlaneCardVHeading)
     --     .SetText('Enable Path flight')
@@ -186,7 +195,7 @@ function Create_SpyPlaneMinDistanceBetweenPoints_UI(rootParent)
     spyPlaneMinDistanceBetweenPointsVHeading = UI.CreateVerticalLayoutGroup(rootParent);
 
     local horz = UI.CreateHorizontalLayoutGroup(spyPlaneMinDistanceBetweenPointsVHeading);
-    UI.CreateLabel(horz).SetText('Minimum distance between points').SetPreferredWidth(290);
+    UI.CreateLabel(horz).SetText('Minimum distance between source and target territories').SetPreferredWidth(290);
     spyPlaneMinDistanceBetweenPoints = UI.CreateNumberInputField(horz)
         .SetSliderMinValue(0)
         .SetSliderMaxValue(1000)
@@ -197,17 +206,17 @@ function Create_SpyPlaneFlightSteps_SubOptions_UI(rootParent)
     spyPlaneFlightStepsVHeading = UI.CreateVerticalLayoutGroup(rootParent);
 
     local stepModeHeading = UI.CreateVerticalLayoutGroup(spyPlaneFlightStepsVHeading);
-    UI.CreateLabel(stepModeHeading).SetText('Multi-turn type:');
+    UI.CreateLabel(stepModeHeading).SetText('Multi-turn limits:');
     local stepModeGroup = UI.CreateRadioButtonGroup(stepModeHeading);
 
     spyPlaneStepModeDistance = UI.CreateRadioButton(stepModeHeading)
     .SetGroup(stepModeGroup)
-    .SetText('Fixed max distance per turn')
+    .SetText('Plane flies a capped distance per turn.')
     .SetIsChecked(Mod.Settings.SpyPlaneStepModeSegment ~= true);
 
     spyPlaneStepModeSegment = UI.CreateRadioButton(stepModeHeading)
     .SetGroup(stepModeGroup)
-    .SetText('Fixed number of turns')
+    .SetText('Plane flies a fixed number of turns.')
     .SetIsChecked(Mod.Settings.SpyPlaneStepModeSegment or false);
 
     local stepModeSubOptionsHeading = UI.CreateVerticalLayoutGroup(spyPlaneFlightStepsVHeading);

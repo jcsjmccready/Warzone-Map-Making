@@ -11,6 +11,19 @@ function Create_UI_Controls(rootParent)
     Create_FlakGunCard_SubOptions_UI(mainModUI);
 end
 
+---Adds a square "?" button to parent that alerts tooltipText when clicked.
+---@param parent UIObject
+---@param tooltipText string
+function CreateTooltipButton(parent, tooltipText)
+    UI.CreateButton(parent)
+        .SetText("?")
+        .SetColor(BUTTON_COLOURS.Blue)
+        .SetOnClick(function() UI.Alert(tooltipText); end)
+        .SetPreferredWidth(30)
+        .SetPreferredHeight(30)
+        .SetFlexibleWidth(0);
+end
+
 function Create_FlakGunCard_SubOptions_UI(rootParent)
     flakGunCardVHeading = UI.CreateVerticalLayoutGroup(rootParent);
     UI.CreateLabel(flakGunCardVHeading).SetText("Card Settings:").SetColor(SUBHEADING_COLOUR);
@@ -47,21 +60,20 @@ function Create_FlakGunCard_SubOptions_UI(rootParent)
     UI.CreateLabel(flakGunCardVHeading).SetText('Mod Behaviour:').SetColor(SUBHEADING_COLOUR);
 
     local horz = UI.CreateHorizontalLayoutGroup(flakGunCardVHeading);
-    UI.CreateLabel(horz).SetText('Area of effect').SetPreferredWidth(290);
+    CreateTooltipButton(horz, "0 = target only\n\n1 = hits connected territories as well");
+    UI.CreateLabel(horz).SetText('Area of effect').SetPreferredWidth(260);
     flakGunAreaOfEffect = UI.CreateNumberInputField(horz)
         .SetSliderMinValue(0)
         .SetSliderMaxValue(5)
         .SetValue(Mod.Settings.FlakGunAreaOfEffect or 1);
-    UI.CreateLabel(flakGunCardVHeading).SetText('0 = target only, 1 = hits surrounding territories as well*').SetColor(BUTTON_COLOURS.DarkGray);
-
 
     local horz = UI.CreateHorizontalLayoutGroup(flakGunCardVHeading);
-    UI.CreateLabel(horz).SetText('Flak gun rounds').SetPreferredWidth(290);
+    CreateTooltipButton(horz, "Values greater than 1 will provide temporary (discards at end of turn) copies of the card each turn");
+    UI.CreateLabel(horz).SetText('Flak gun rounds').SetPreferredWidth(260);
     flakGunRounds = UI.CreateNumberInputField(horz)
         .SetSliderMinValue(1)
         .SetSliderMaxValue(5)
         .SetValue(Mod.Settings.FlakGunRounds or 3);
-    UI.CreateLabel(flakGunCardVHeading).SetText('Values greater than 1 will provide temporary (discards at end of turn) copies of the card each turn*').SetColor(BUTTON_COLOURS.DarkGray);
 
     UI.CreateEmpty(flakGunCardVHeading).SetPreferredHeight(5);
 
@@ -91,32 +103,11 @@ function Create_FlakGunCard_SubOptions_UI(rootParent)
         Create_FlakGunAirliftInteraction_SubOptions_UI(airliftInteractionOptionsParent);
     end
 
-    flakGunSpyPlaneInteractionEnabled = UI.CreateCheckBox(flakGunCardVHeading)
+    local spyPlaneInteractionHorz = UI.CreateHorizontalLayoutGroup(flakGunCardVHeading);
+    CreateTooltipButton(spyPlaneInteractionHorz, "Destroys planes that fly through the flak that turn. Flak fires before spy planes");
+    flakGunSpyPlaneInteractionEnabled = UI.CreateCheckBox(spyPlaneInteractionHorz)
         .SetText('Enable Spy Plane Mod (by Mgreedy) Interaction')
         .SetIsChecked(Mod.Settings.FlakGunSpyPlaneInteractionEnabled or false);
-
-    local spyPlaneInteractionOptionsParent = UI.CreateVerticalLayoutGroup(flakGunCardVHeading);
-
-    flakGunSpyPlaneInteractionEnabled.SetOnValueChanged(function()
-        if (flakGunSpyPlaneInteractionEnabled.GetIsChecked()) then
-            Create_FlakGunSpyPlaneInteraction_SubOptions_UI(spyPlaneInteractionOptionsParent);
-        else
-            UI.Destroy(flakGunSpyPlaneInteractionVHeading);
-        end
-    end);
-
-    if (flakGunSpyPlaneInteractionEnabled.GetIsChecked()) then -- one time check for loading up from settings
-        Create_FlakGunSpyPlaneInteraction_SubOptions_UI(spyPlaneInteractionOptionsParent);
-    end
-end
-
----@param rootParent RootParent
-function Create_FlakGunSpyPlaneInteraction_SubOptions_UI(rootParent)
-    flakGunSpyPlaneInteractionVHeading = UI.CreateVerticalLayoutGroup(rootParent);
-
-    UI.CreateLabel(flakGunSpyPlaneInteractionVHeading)
-        .SetText('Destroys planes that fly through the flak*')
-        .SetColor(BUTTON_COLOURS.DarkGray);
 end
 
 ---Builds the Airlift Source and Airlift Destination headers shown once Enable Airlift Interaction is checked.

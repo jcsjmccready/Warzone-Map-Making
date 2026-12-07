@@ -58,6 +58,8 @@ function DecodeSpyPlanePoints(payload)
 	return points;
 end
 
+SPY_PLANE_MIN_CIRCLE_RADIUS = 25;
+
 ---@class SpyPlaneCircleStartPosition
 ---@field Name string
 ---@field Icon string # UIImages filename
