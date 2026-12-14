@@ -11,7 +11,7 @@ local FLAK_PUFF_GROWTH_END_FRACTION = 0.49;
 local FLAK_PUFF_HOLD_END_FRACTION = 0.6;
 local FLAK_STREAK_START_FRACTION = FLAK_FLASH_END_FRACTION;
 local FLAK_STREAK_END_FRACTION = FLAK_STREAK_START_FRACTION + 0.8;
-local FLAK_BURST_KEYFRAME_TIMES = { 0, 0.04, 0.1, 0.113, 0.126, 0.139, 0.152, 0.178, 0.22, 0.25, 0.28, 0.31, 0.34, 0.37, 0.4, 0.45, 0.49, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.9, 1 }; -- must include every phase boundary
+local FLAK_BURST_KEYFRAME_TIMES = { 0, 0.04, 0.1, 0.126, 0.152, 0.22, 0.31, 0.4, 0.49, 0.6, 0.75, 0.9, 1 }; -- must include every phase boundary
 local FLAK_BURST_REST_FRACTION = FLAK_PUFF_GROWTH_END_FRACTION; -- puff at full size with streaks still visible
 
 local FLAK_STAR_SPIKE_COUNT = 8;
@@ -20,7 +20,7 @@ local FLAK_STAR_INNER_RADIUS_FRACTION = 0.5; -- valley radius, as a fraction of 
 local FLAK_STAR_INITIAL_SCALE = 0.6;
 local FLAK_STAR_COLOR = RGBA(255, 255, 255, 255);
 
-local FLAK_PUFF_BLOB_DETAIL = 72; -- perimeter points
+local FLAK_PUFF_BLOB_DETAIL = 36; -- perimeter points
 local FLAK_PUFF_MAX_RADIUS = 25.6;
 local FLAK_PUFF_INITIAL_RADIUS_FRACTION = 0.35;
 local FLAK_PUFF_DISSIPATED_RADIUS_FRACTION = 0.6;
@@ -78,24 +78,15 @@ local FLAK_STREAK_COLOR_SHIFT_SPAN = 0.55; -- fraction of a streak's lifetime it
 --weighted downward as if the burst tilts toward the camera: long streaks fan out below, shorter ones above
 local FLAK_STREAKS = {
 	{ Angle = -95, StartRadius = 22, Offset = 0, Travel = 1.1, Width = 2, ColorDelay = 0 },
-	{ Angle = -125, StartRadius = 24, Offset = 0, Travel = 0.9, Width = 1.5, ColorDelay = 0.3 },
 	{ Angle = -150, StartRadius = 26, Offset = 0, Travel = 0.8, Width = 1.5, ColorDelay = 0.2 },
-	{ Angle = -65, StartRadius = 24, Offset = 0, Travel = 0.8, Width = 1.5, ColorDelay = 0.35 },
 	{ Angle = -35, StartRadius = 26, Offset = 0, Travel = 0.9, Width = 1.5, ColorDelay = 0.15 },
-	{ Angle = 35, StartRadius = 24, Offset = 0, Travel = 1.0, Width = 2, ColorDelay = 0.25 },
-	{ Angle = 60, StartRadius = 26, Offset = 0, Travel = 1.3, Width = 2, ColorDelay = 0.1 },
-	{ Angle = 72, StartRadius = 26, Offset = 4, Travel = 1.6, Width = 2, ColorDelay = 0.4 },
-	{ Angle = 88, StartRadius = 20, Offset = 0, Travel = 1.7, Width = 2, ColorDelay = 0.05 },
+	{ Angle = 50, StartRadius = 26, Offset = 0, Travel = 1.3, Width = 2, ColorDelay = 0.1 },
 	{ Angle = 95, StartRadius = 22, Offset = -6, Travel = 1.9, Width = 2.5, ColorDelay = 0.2 },
-	{ Angle = 108, StartRadius = 26, Offset = 0, Travel = 1.6, Width = 2, ColorDelay = 0.3 },
-	{ Angle = 132, StartRadius = 24, Offset = 0, Travel = 1.8, Width = 2, ColorDelay = 0.15 },
-	{ Angle = 145, StartRadius = 20, Offset = 4, Travel = 2.0, Width = 2.5, ColorDelay = 0.05 },
-	{ Angle = 158, StartRadius = 22, Offset = 0, Travel = 1.6, Width = 2, ColorDelay = 0.25 },
+	{ Angle = 120, StartRadius = 26, Offset = 0, Travel = 1.7, Width = 2, ColorDelay = 0.3 },
+	{ Angle = 150, StartRadius = 20, Offset = 4, Travel = 2.0, Width = 2.5, ColorDelay = 0.05 },
 	--coming toward the camera: short and over the face of the puff
 	{ Angle = -160, StartRadius = 8, Offset = 0, Travel = 0.35, Width = 2, ColorDelay = 0.1 },
-	{ Angle = -80, StartRadius = 10, Offset = 0, Travel = 0.3, Width = 1.5, ColorDelay = 0.3 },
 	{ Angle = 10, StartRadius = 12, Offset = 0, Travel = 0.35, Width = 2, ColorDelay = 0 },
-	{ Angle = 100, StartRadius = 14, Offset = 0, Travel = 0.3, Width = 1.5, ColorDelay = 0.2 },
 };
 
 ---@class FlakPuffWave # One sine wave perturbing the puff's radius by angle
