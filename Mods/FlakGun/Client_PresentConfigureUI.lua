@@ -108,6 +108,12 @@ function Create_FlakGunCard_SubOptions_UI(rootParent)
     flakGunSpyPlaneInteractionEnabled = UI.CreateCheckBox(spyPlaneInteractionHorz)
         .SetText('Enable Spy Plane Mod (by Mgreedy) Interaction')
         .SetIsChecked(Mod.Settings.FlakGunSpyPlaneInteractionEnabled or false);
+
+    local smokePlaneInteractionHorz = UI.CreateHorizontalLayoutGroup(flakGunCardVHeading);
+    CreateTooltipButton(smokePlaneInteractionHorz, "Destroys planes that fly through the flak that turn. Flak fires before smoke planes");
+    flakGunSmokePlaneInteractionEnabled = UI.CreateCheckBox(smokePlaneInteractionHorz)
+        .SetText('Enable Smoke Plane Mod (by Mgreedy) Interaction')
+        .SetIsChecked(Mod.Settings.FlakGunSmokePlaneInteractionEnabled or false);
 end
 
 ---Builds the Airlift Source and Airlift Destination headers shown once Enable Airlift Interaction is checked.

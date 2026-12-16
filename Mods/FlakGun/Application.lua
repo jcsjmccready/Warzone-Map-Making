@@ -5,6 +5,7 @@ require("IO.ModAuth");
 FlakGunApplication = {};
 
 local SPY_PLANE_MOD_KEY = "SpyPlane_Mgreedy"; -- IO.ModAuth.LOCAL_MOD_KEY from Spy Plane's own IO/ModAuth.lua
+local SMOKE_PLANE_MOD_KEY = "SmokePlane_Mgreedy"; -- IO.ModAuth.LOCAL_MOD_KEY from Smoke Plane's own IO/ModAuth.lua
 local FLAK_GUN_ORDER_ICON = "WhiteFlakGun"; -- OrderIcons/WhiteFlakGun.png
 
 ---@class ActiveFlakGun # A Flak Gun barrage active for the remainder of the current turn
@@ -115,6 +116,15 @@ function FlakGunApplication.FireFlakGun(game, addNewOrder, playerID, targetTerri
 	if (Mod.Settings.FlakGunSpyPlaneInteractionEnabled) then
 		IO.ModAuth.Send(SPY_PLANE_MOD_KEY, playerID, {
 			Action = "ShootAtSpyPlane",
+			TerritoryID = targetTerritoryID,
+			AreaOfEffect = Mod.Settings.FlakGunAreaOfEffect or 0,
+			IncludeFriendlyFire = Mod.Settings.FlakGunFriendlyFire or false,
+		}, addNewOrder);
+	end
+
+	if (Mod.Settings.FlakGunSmokePlaneInteractionEnabled) then
+		IO.ModAuth.Send(SMOKE_PLANE_MOD_KEY, playerID, {
+			Action = "ShootAtSmokePlane",
 			TerritoryID = targetTerritoryID,
 			AreaOfEffect = Mod.Settings.FlakGunAreaOfEffect or 0,
 			IncludeFriendlyFire = Mod.Settings.FlakGunFriendlyFire or false,

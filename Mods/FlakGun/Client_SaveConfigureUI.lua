@@ -100,6 +100,7 @@ function Client_SaveConfigureUI(alert, addCard)
     end
 
     Mod.Settings.FlakGunSpyPlaneInteractionEnabled = flakGunSpyPlaneInteractionEnabled.GetIsChecked();
+    Mod.Settings.FlakGunSmokePlaneInteractionEnabled = flakGunSmokePlaneInteractionEnabled.GetIsChecked();
 
     local flakGunEffects = {};
     if (Mod.Settings.FlakGunAirliftInteractionEnabled) then
@@ -113,6 +114,14 @@ function Client_SaveConfigureUI(alert, addCard)
             spyPlaneEffect = spyPlaneEffect .. ", including friendly planes";
         end
         table.insert(flakGunEffects, spyPlaneEffect);
+    end
+
+    if (Mod.Settings.FlakGunSmokePlaneInteractionEnabled) then
+        local smokePlaneEffect = "destroy a Smoke Plane whose flight path crosses the target area";
+        if (Mod.Settings.FlakGunFriendlyFire) then
+            smokePlaneEffect = smokePlaneEffect .. ", including friendly planes";
+        end
+        table.insert(flakGunEffects, smokePlaneEffect);
     end
 
     local flakGunBaseDescription = "Shoot a flak gun at a chosen territory.";
