@@ -5,6 +5,9 @@ MAX_SLOT = 399;
 
 MAX_VALUE_MODIFIER = 999999;
 
+MIN_DURATION = 1;
+MAX_DURATION = 999;
+
 --Creates a dropdown-style control (Warzone has no native dropdown): a button showing the current choice which
 --opens a list prompt when clicked. options may be a static { Key, Text }[] or a fun(): { Key, Text }[] that's
 --re-evaluated every time the button is clicked, so the available choices can depend on other UI state.

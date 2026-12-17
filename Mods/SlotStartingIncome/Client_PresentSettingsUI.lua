@@ -5,8 +5,15 @@ require("Utilities");
 function Client_PresentSettingsUI(rootParent)
     local mainVGroup = UI.CreateVerticalLayoutGroup(rootParent).SetFlexibleWidth(1);
 
-    UI.CreateLabel(mainVGroup).SetText("Gives designated slots a one-time starting income change. Adjusting gold or turn 0 income if a commerce game or not.");
+    UI.CreateLabel(mainVGroup).SetText("Gives designated slots a starting income change for a configurable number of turns. Adjusts gold each turn in a commerce game, or income otherwise.");
 
+    UI.CreateEmpty(mainVGroup).SetPreferredHeight(10);
+
+    local duration = Mod.Settings.Duration or MIN_DURATION;
+    UI.CreateLabel(mainVGroup).SetText("Duration: " .. duration .. ((duration == 1) and " turn" or " turns"));
+
+    UI.CreateEmpty(mainVGroup).SetPreferredHeight(10);
+    
     local rows = {};
     for _, row in ipairs(Mod.Settings.Rows or {}) do
         if (row.Income ~= 0) then

@@ -6,6 +6,12 @@ require("Utilities");
 function Client_SaveConfigureUI(alert, addCard)
     Mod.Settings.Version = CURRENT_SETTINGS_VERSION;
 
+    local duration = SlotStartingIncomeConfigureState.DurationField.GetValue();
+    if (duration < MIN_DURATION or duration > MAX_DURATION) then
+        alert("Duration must be between " .. MIN_DURATION .. " and " .. MAX_DURATION);
+        return;
+    end
+
     local rows = {};
     local outOfRangeSlotLetters = {};
     for _, row in ipairs(SlotStartingIncomeConfigureState.Rows) do
@@ -22,5 +28,6 @@ function Client_SaveConfigureUI(alert, addCard)
         return;
     end
 
+    Mod.Settings.Duration = duration;
     Mod.Settings.Rows = rows;
 end

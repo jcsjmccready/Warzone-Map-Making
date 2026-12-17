@@ -1,7 +1,7 @@
 require("Utilities");
 
 -- Read by Client_SaveConfigureUI once the player saves
-SlotStartingIncomeConfigureState = { Rows = {} };
+SlotStartingIncomeConfigureState = { Rows = {}, DurationField = nil };
 
 local rowsContainer; -- set by Client_PresentConfigureUI, every helper below closes over it
 local addRowBtn; -- set by Client_PresentConfigureUI, updated as rows are added/removed
@@ -103,6 +103,17 @@ function Client_PresentConfigureUI(rootParent)
     SlotStartingIncomeConfigureState.Rows = {};
 
     local mainModUI = UI.CreateVerticalLayoutGroup(rootParent).SetFlexibleWidth(1);
+
+    UI.CreateEmpty(mainModUI).SetPreferredHeight(10);
+
+    local durationHorz = UI.CreateHorizontalLayoutGroup(mainModUI).SetFlexibleWidth(1);
+    UI.CreateLabel(durationHorz).SetText("Duration (turns)").SetPreferredWidth(290);
+    
+    SlotStartingIncomeConfigureState.DurationField = UI.CreateNumberInputField(durationHorz)
+        .SetWholeNumbers(true)
+        .SetSliderMinValue(MIN_DURATION)
+        .SetSliderMaxValue(10)
+        .SetValue(Mod.Settings.Duration or MIN_DURATION);
 
     UI.CreateEmpty(mainModUI).SetPreferredHeight(10);
 
